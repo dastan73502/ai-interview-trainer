@@ -1,75 +1,64 @@
-QUESTION = {"id": "abc", "topic": "Deep learning", "difficulty": "middle", "text": "Explain backprop."}
+import pytest
+
+from app.interviewer import LLMError
+from app.main import app, get_interviewer
+
+SETUP = {"role": "qa_game_tester", "level": "intern", "format": "mixed"}
 
 
-def test_index_serves_ui(client):
-    res = client.get("/")
+def test_pages_and_options(client):
+    assert "Interview Trainer" in client.get("/").text
+    for name in ["app.js", "style.css", "logo.svg"]:
+        assert client.get(f"/static/{name}").status_code == 200
+    options = client.get("/api/options").json()
+    assert len(options["roles"]) == 8
+    assert [level["name"] for level in options["levels"]] == ["Intern", "Junior", "Middle", "Senior", "Lead"]
+    assert client.get("/api/health").json()["mode"] == "demo"
+
+
+def test_whole_interview(client):
+    transcript = []
+    while True:
+        turn = client.post("/api/interview/turn", json={"setup": SETUP, "transcript": transcript}).json()
+        if turn["finished"]:
+            break
+        transcript += [
+            {"speaker": "interviewer", "text": turn["message"], "kind": turn["kind"]},
+            {"speaker": "candidate", "text": "Because it depends.", "kind": "answer"},
+        ]
+    res = client.post("/api/interview/report", json={"setup": SETUP, "transcript": transcript})
     assert res.status_code == 200
-    assert "AI/ML Interview Trainer" in res.text
+    assert res.json()["practice_plan"]
 
 
-def test_topics(client):
-    res = client.get("/api/topics")
-    assert res.status_code == 200
-    assert "Deep learning" in res.json()
+QUESTION = {"speaker": "interviewer", "text": "Why?"}
 
 
-def test_health_reports_mode(client, offline_client):
-    assert offline_client.get("/api/health").json()["mode"] == "offline"
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("turn", {"setup": SETUP | {"role": "astronaut"}}),
+        ("turn", {"setup": SETUP | {"level": "wizard"}}),
+        ("turn", {"setup": SETUP, "transcript": [QUESTION]}),
+        ("turn", {"setup": SETUP, "transcript": [QUESTION, QUESTION]}),
+        ("report", {"setup": SETUP, "transcript": []}),
+    ],
+)
+def test_bad_requests_are_rejected(client, path, body):
+    assert client.post(f"/api/interview/{path}", json=body).status_code == 422
 
 
-def test_generate_questions(client, fake_trainer):
-    res = client.post("/api/questions", json={"topic": "Deep learning", "difficulty": "senior", "count": 2})
-    assert res.status_code == 200
-    questions = res.json()["questions"]
-    assert [q["text"] for q in questions] == ["Deep learning question 1", "Deep learning question 2"]
-    assert all(q["difficulty"] == "senior" and len(q["id"]) == 8 for q in questions)
-    assert fake_trainer.calls[0][0] == "generate"
+def test_resume_upload(client):
+    ok = client.post("/api/resume", files={"file": ("cv.txt", b"Python, 2 years")})
+    assert ok.json() == {"text": "Python, 2 years", "truncated": False}
+    bad = client.post("/api/resume", files={"file": ("cv.png", b"x")})
+    assert bad.status_code == 422 and "PDF" in bad.json()["detail"]
 
 
-def test_generate_questions_validates_count(client):
-    res = client.post("/api/questions", json={"topic": "Deep learning", "count": 50})
-    assert res.status_code == 422
+def test_llm_error_becomes_502(client):
+    class Broken:
+        def next_turn(self, *_):
+            raise LLMError("no result")
 
-
-def test_evaluate_answer(client):
-    res = client.post("/api/evaluate", json={"question": QUESTION, "answer": "Gradients flow backwards..."})
-    assert res.status_code == 200
-    body = res.json()
-    assert body["evaluation"]["score"] == 9
-    assert body["question"]["id"] == "abc"
-
-
-def test_evaluate_rejects_empty_answer(client):
-    res = client.post("/api/evaluate", json={"question": QUESTION, "answer": ""})
-    assert res.status_code == 422
-
-
-def test_llm_error_becomes_502(client, fake_trainer):
-    from app.llm import LLMError
-
-    def boom(*_):
-        raise LLMError("no result")
-
-    fake_trainer.evaluate = boom
-    res = client.post("/api/evaluate", json={"question": QUESTION, "answer": "x"})
-    assert res.status_code == 502
-
-
-def test_full_session_report(client):
-    graded = [
-        client.post("/api/evaluate", json={"question": QUESTION, "answer": a}).json()
-        for a in ["gradient descent", "no idea"]
-    ]
-    res = client.post("/api/report", json={"answers": graded})
-    assert res.status_code == 200
-    report = res.json()
-    assert report["overall_score"] == 6.0
-    assert report["weak_spots"] == []
-    assert report["recurring_gaps"] == ["Missing key concept"]
-
-
-def test_offline_mode_works_end_to_end(offline_client):
-    qs = offline_client.post("/api/questions", json={"topic": "Unknown topic", "count": 4}).json()["questions"]
-    assert len(qs) == 4
-    res = offline_client.post("/api/evaluate", json={"question": qs[0], "answer": "word " * 120})
-    assert res.json()["evaluation"]["score"] == 8
+    app.dependency_overrides[get_interviewer] = Broken
+    assert client.post("/api/interview/turn", json={"setup": SETUP}).status_code == 502

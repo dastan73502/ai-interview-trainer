@@ -3,141 +3,89 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI/ML Interview Trainer</title>
-  <style>
-    :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#5d6675; --accent:#3b5bdb; --bad:#c92a2a; --good:#2b8a3e; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#14161b; --card:#1e2128; --text:#e6e8ec; --muted:#9aa3b2; --accent:#748ffc; --bad:#ff8787; --good:#69db7c; }
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
-    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
-    h1 { margin: 0 0 4px; font-size: 1.6rem; }
-    .muted { color: var(--muted); }
-    .card { background:var(--card); border-radius:12px; padding:20px; margin-top:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-    label { display:block; font-weight:600; margin:12px 0 4px; }
-    select, textarea, button { font: inherit; }
-    select, textarea { width:100%; padding:8px; border-radius:8px; border:1px solid #8884; background:transparent; color:inherit; }
-    textarea { min-height: 160px; resize: vertical; }
-    button { margin-top:12px; padding:10px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
-    button:disabled { opacity:.6; cursor:wait; }
-    .score { font-size:2rem; font-weight:700; }
-    .weak { color: var(--bad); } .ok { color: var(--good); }
-    ul { padding-left: 20px; margin: 4px 0; }
-    .row { display:flex; gap:12px; } .row > div { flex:1; }
-    .hidden { display:none; }
-    .error { color: var(--bad); }
-  </style>
+  <title>Interview Trainer</title>
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    // Runs before the first paint so the page does not flash in the wrong theme.
+    (() => {
+      let theme = null;
+      try { theme = localStorage.getItem("theme"); } catch {}
+      document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    })();
+  </script>
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
+<header>
+  <div class="identity">
+    <img src="/static/logo.svg" alt="">
+    <div><div class="brand">Interview Trainer</div><div class="muted" id="subtitle">Practice with Alex, your AI interviewer</div></div>
+  </div>
+  <div class="header-actions">
+    <button class="ghost" id="restart" hidden>New interview</button>
+    <button class="ghost" id="theme"></button>
+  </div>
+</header>
+
 <main>
-  <h1>AI/ML Interview Trainer</h1>
-  <p class="muted">Practice interview questions, get your answers graded, and see your weak spots. <span id="mode"></span></p>
+  <p class="banner" id="demo-banner" hidden>Demo mode: fixed questions and no scoring. Set ANTHROPIC_API_KEY on the server to interview with the real AI.</p>
 
-  <section class="card" id="setup">
-    <div class="row">
-      <div><label for="topic">Topic</label><select id="topic"></select></div>
-      <div><label for="difficulty">Level</label>
-        <select id="difficulty"><option>junior</option><option>middle</option><option>senior</option></select></div>
-      <div><label for="count">Questions</label>
-        <select id="count"><option>3</option><option>5</option><option>1</option></select></div>
+  <form class="card setup" id="setup">
+    <div>
+      <h1>Set up your interview</h1>
+      <p class="muted">Alex adapts the questions, follow-ups and hiring bar to your choices.</p>
     </div>
-    <button id="start">Start interview</button>
-    <p class="error" id="setup-error"></p>
-  </section>
+    <fieldset><legend><h2>Role</h2></legend><div class="roles" id="roles"></div></fieldset>
+    <fieldset><legend><h2>Level</h2></legend><div class="chips" id="levels"></div><p class="muted" id="level-note"></p></fieldset>
+    <fieldset><legend><h2>Format</h2></legend><div class="chips" id="formats"></div><p class="muted" id="format-note"></p></fieldset>
+    <section>
+      <h2>About you (optional)</h2>
+      <p class="muted">Alex asks about your real projects and checks the skills you list. You can skip this.</p>
+      <div class="drop" id="drop">
+        <label class="button ghost">Upload resume<input type="file" id="resume-file" accept=".pdf,.docx,.txt,.md"></label>
+        <span class="muted" id="resume-status" role="status">PDF, DOCX, TXT or MD, up to 5 MB. You can also drop it here.</span>
+      </div>
+      <p class="error" id="resume-error" role="alert"></p>
+      <div class="fields">
+        <label class="field wide" id="resume-field" hidden>Resume text (check it and remove anything private)
+          <textarea id="resume-text" rows="8" maxlength="20000"></textarea></label>
+        <label class="field">Skills, separated by commas<input type="text" id="skills" placeholder="Python, PyTorch, SQL"></label>
+        <label class="field">University and year<input type="text" id="education" maxlength="500" placeholder="AI Engineering, third year"></label>
+        <label class="field">Work experience<textarea id="experience" rows="3" maxlength="2000"></textarea></label>
+        <label class="field">Projects<textarea id="projects" rows="3" maxlength="2000"></textarea></label>
+      </div>
+      <div class="actions">
+        <p class="muted" id="privacy">Saved only in this browser. When you start, it is sent to Claude to prepare your questions. Emails, links and phone numbers are removed from uploaded files.</p>
+        <button type="button" class="link" id="clear-profile">Clear my details</button>
+      </div>
+    </section>
+    <div class="actions"><button class="primary" id="start">Start interview with Alex</button><p class="error" id="setup-error" role="alert"></p></div>
+  </form>
 
-  <section class="card hidden" id="interview">
-    <p class="muted" id="progress"></p>
-    <h2 id="question-text"></h2>
-    <label for="answer">Your answer</label>
-    <textarea id="answer" placeholder="Answer as you would in a real interview..."></textarea>
-    <button id="submit">Submit answer</button>
-    <p class="error" id="answer-error"></p>
-    <div id="feedback" class="hidden">
-      <div class="score" id="score"></div>
-      <strong>Strengths</strong><ul id="strengths"></ul>
-      <strong>Gaps</strong><ul id="gaps"></ul>
-      <details><summary>Model answer</summary><p id="model-answer"></p></details>
-      <button id="next">Next question</button>
+  <section id="interview" hidden>
+    <div class="stages"><div id="stages" class="stages" style="margin:0"></div><span class="muted timer push" id="timer"></span></div>
+    <div class="interview">
+      <div class="card chat">
+        <div id="messages" aria-live="polite"></div>
+        <p class="muted" id="thinking" role="status" hidden>Alex is thinking...</p>
+        <p class="error" id="turn-error" role="alert"></p>
+        <button class="ghost" id="retry" hidden>Try again</button>
+        <form class="compose" id="compose">
+          <label class="field">Your answer<textarea id="answer" rows="4" maxlength="8000" placeholder="Answer as you would in a real interview. Ctrl+Enter sends."></textarea></label>
+          <div class="actions"><button class="primary" id="send">Send answer</button><button type="button" class="link push" id="finish">End interview and get report</button></div>
+        </form>
+      </div>
+      <aside class="card notes">
+        <div class="actions"><h2 style="margin:0">Alex's live notes</h2><button class="link push" id="toggle-notes" aria-expanded="true" aria-controls="notes-body">Hide</button></div>
+        <div id="notes-body"><div id="live-scores"></div><h2>Next moves</h2><ul id="live-notes"></ul></div>
+      </aside>
     </div>
   </section>
 
-  <section class="card hidden" id="report">
-    <h2>Your report</h2>
-    <div class="score" id="overall"></div>
-    <strong>By topic</strong><ul id="topic-stats"></ul>
-    <strong>Recurring gaps</strong><ul id="recurring"></ul>
-    <button id="again">Practice another topic</button>
-  </section>
+  <section id="report" hidden></section>
 </main>
-<script>
-const $ = (id) => document.getElementById(id);
-const graded = [];
-let questions = [], index = 0;
-
-async function api(path, body) {
-  const res = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
-  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `Request failed (${res.status})`); }
-  return res.json();
-}
-function fillList(el, items) {
-  el.replaceChildren(...items.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
-}
-function show(id) { ["setup", "interview", "report"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); }
-
-async function init() {
-  const [topics, health] = await Promise.all([api("/api/topics"), api("/api/health")]);
-  $("topic").replaceChildren(...topics.map((t) => new Option(t, t)));
-  if (health.mode === "offline") $("mode").textContent = "(Offline demo mode: set ANTHROPIC_API_KEY for AI grading.)";
-}
-
-function renderQuestion() {
-  const q = questions[index];
-  $("progress").textContent = `Question ${index + 1} of ${questions.length} · ${q.topic} · ${q.difficulty}`;
-  $("question-text").textContent = q.text;
-  $("answer").value = ""; $("answer").disabled = false;
-  $("submit").classList.remove("hidden"); $("feedback").classList.add("hidden"); $("answer-error").textContent = "";
-}
-
-$("start").onclick = async () => {
-  $("start").disabled = true; $("setup-error").textContent = "";
-  try {
-    const data = await api("/api/questions", {topic: $("topic").value, difficulty: $("difficulty").value, count: Number($("count").value)});
-    questions = data.questions; index = 0; show("interview"); renderQuestion();
-  } catch (e) { $("setup-error").textContent = e.message; }
-  finally { $("start").disabled = false; }
-};
-
-$("submit").onclick = async () => {
-  const answer = $("answer").value.trim();
-  if (!answer) { $("answer-error").textContent = "Write an answer first."; return; }
-  $("submit").disabled = true; $("answer-error").textContent = "";
-  try {
-    const result = await api("/api/evaluate", {question: questions[index], answer});
-    graded.push(result);
-    const ev = result.evaluation;
-    $("score").textContent = `${ev.score}/10`;
-    $("score").className = "score " + (ev.score < 6 ? "weak" : "ok");
-    fillList($("strengths"), ev.strengths); fillList($("gaps"), ev.gaps);
-    $("model-answer").textContent = ev.model_answer;
-    $("answer").disabled = true; $("submit").classList.add("hidden"); $("feedback").classList.remove("hidden");
-    $("next").textContent = index + 1 < questions.length ? "Next question" : "See report";
-  } catch (e) { $("answer-error").textContent = e.message; }
-  finally { $("submit").disabled = false; }
-};
-
-$("next").onclick = async () => {
-  index += 1;
-  if (index < questions.length) { renderQuestion(); return; }
-  const report = await api("/api/report", {answers: graded});
-  $("overall").textContent = `Overall: ${report.overall_score}/10`;
-  fillList($("topic-stats"), report.topics.map((t) => `${t.topic}: ${t.average_score}/10 over ${t.answered} answer(s)${t.is_weak_spot ? " · weak spot" : ""}`));
-  fillList($("recurring"), report.recurring_gaps.length ? report.recurring_gaps : ["None yet"]);
-  show("report");
-};
-
-$("again").onclick = () => show("setup");
-init().catch((e) => { $("setup-error").textContent = e.message; });
-</script>
 </body>
 </html>
