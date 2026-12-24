@@ -17,13 +17,14 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY=...                         # optional; Windows PowerShell: $env:ANTHROPIC_API_KEY="..."
-uvicorn app.main:app --reload
+cp .env.example .env            # Windows: copy .env.example .env
+uvicorn app.main:app --env-file .env
 ```
 
-Open http://localhost:8000. API docs are at http://localhost:8000/docs.
+Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http://localhost:8000. API docs are at http://localhost:8000/docs.
 
 ## Privacy
 
