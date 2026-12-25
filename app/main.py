@@ -1,38 +1,31 @@
-"""FastAPI app: question generation, answer grading and weak-spot reports."""
+"""FastAPI app: interview setup, resume upload, live interview and hiring report."""
 
-import uuid
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
 import anthropic
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.analytics import build_report
-from app.llm import LLMError, OfflineTrainer, TrainerLLM, default_trainer
-from app.models import (
-    AnswerRequest,
-    GradedAnswer,
-    Question,
-    QuestionList,
-    QuestionRequest,
-    Report,
-    ReportRequest,
-)
-from app.question_bank import TOPICS
+from app.catalog import LANGUAGES, LENGTHS, LEVELS, PLANS, ROLES, STYLES, total_answers
+from app.interviewer import DemoInterviewer, Interviewer, LLMError, default_interviewer
+from app.models import HiringReport, InterviewerTurn, InterviewRequest, ResumeText
+from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-app = FastAPI(title="AI/ML Interview Trainer", version="0.1.0")
+app = FastAPI(title="AI Interview Trainer", version="0.2.0")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @lru_cache
-def get_trainer() -> TrainerLLM:
-    return default_trainer()
+def get_interviewer() -> Interviewer:
+    return default_interviewer()
 
 
-Trainer = Annotated[TrainerLLM, Depends(get_trainer)]
+CurrentInterviewer = Annotated[Interviewer, Depends(get_interviewer)]
 
 
 def _llm_call(fn, *args):
@@ -40,10 +33,14 @@ def _llm_call(fn, *args):
         return fn(*args)
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except anthropic.AuthenticationError as exc:
+        raise HTTPException(status_code=502, detail="The Anthropic API key was not accepted.") from exc
+    except anthropic.RateLimitError as exc:
+        raise HTTPException(status_code=503, detail="The AI service is busy. Try again in a minute.") from exc
     except anthropic.APIStatusError as exc:
-        raise HTTPException(status_code=502, detail=f"LLM API error ({exc.status_code})") from exc
+        raise HTTPException(status_code=502, detail=f"AI service error ({exc.status_code}).") from exc
     except anthropic.APIConnectionError as exc:
-        raise HTTPException(status_code=503, detail="Could not reach the LLM API") from exc
+        raise HTTPException(status_code=503, detail="Could not reach the AI service.") from exc
 
 
 @app.get("/", include_in_schema=False)
@@ -52,33 +49,45 @@ def index() -> FileResponse:
 
 
 @app.get("/api/health")
-def health(trainer: Trainer) -> dict:
-    mode = "offline" if isinstance(trainer, OfflineTrainer) else "claude"
-    return {"status": "ok", "mode": mode}
+def health(interviewer: CurrentInterviewer) -> dict:
+    return {"status": "ok", "mode": "demo" if isinstance(interviewer, DemoInterviewer) else "claude"}
 
 
-@app.get("/api/topics")
-def topics() -> list[str]:
-    return TOPICS
+@app.get("/api/options")
+def options() -> dict:
+    return {
+        "roles": [{"id": key, "name": role.name, "blurb": role.blurb} for key, role in ROLES.items()],
+        "levels": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb) in LEVELS.items()],
+        "formats": [
+            {"id": key, "name": name, "stages": [stage for stage, _ in stages]}
+            for key, (name, stages) in PLANS.items()
+        ],
+        # Every format has the same number of answers, which a test checks.
+        "lengths": [
+            {"id": key, "name": name, "answers": total_answers("mixed", key)} for key, name in LENGTHS.items()
+        ],
+        "languages": [{"id": key, "name": name} for key, name in LANGUAGES.items()],
+        "styles": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb, _) in STYLES.items()],
+    }
 
 
-@app.post("/api/questions")
-def generate_questions(req: QuestionRequest, trainer: Trainer) -> QuestionList:
-    texts = _llm_call(trainer.generate_questions, req.topic, req.difficulty, req.count)
-    return QuestionList(
-        questions=[
-            Question(id=uuid.uuid4().hex[:8], topic=req.topic, difficulty=req.difficulty, text=t)
-            for t in texts
-        ]
-    )
+@app.post("/api/resume")
+def upload_resume(file: UploadFile) -> ResumeText:
+    try:
+        return extract_resume(file.filename or "", file.file.read(MAX_FILE_BYTES + 1))
+    except ResumeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@app.post("/api/evaluate")
-def evaluate_answer(req: AnswerRequest, trainer: Trainer) -> GradedAnswer:
-    evaluation = _llm_call(trainer.evaluate, req.question.text, req.answer, req.question.difficulty)
-    return GradedAnswer(question=req.question, answer=req.answer, evaluation=evaluation)
+@app.post("/api/interview/turn")
+def next_turn(req: InterviewRequest, interviewer: CurrentInterviewer) -> InterviewerTurn:
+    if req.transcript and req.transcript[-1].speaker != "candidate":
+        raise HTTPException(status_code=422, detail="Answer the last question first.")
+    return _llm_call(interviewer.next_turn, req.setup, req.transcript)
 
 
-@app.post("/api/report")
-def report(req: ReportRequest) -> Report:
-    return build_report(req.answers)
+@app.post("/api/interview/report")
+def report(req: InterviewRequest, interviewer: CurrentInterviewer) -> HiringReport:
+    if len(req.transcript) < 2:
+        raise HTTPException(status_code=422, detail="Answer at least one question to get a report.")
+    return _llm_call(interviewer.report, req.setup, req.transcript)

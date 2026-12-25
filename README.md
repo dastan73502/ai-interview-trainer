@@ -1,50 +1,67 @@
-# AI/ML Interview Trainer
+# AI Interview Trainer
 
-Practice AI/ML engineering interviews with an AI interviewer. Pick a topic and level, answer generated questions, get each answer graded with strengths, gaps and a model answer, then see a report of your weak spots.
+Practice a job interview with Alex, an AI interviewer. Pick a role and level, upload your resume if you like, talk through the interview, and get an honest hiring report.
 
-Built with **Python, FastAPI and the Claude API** (structured outputs), with a lightweight vanilla-JS frontend.
+Built with **Python, FastAPI and the Claude API** (structured outputs), with a plain JavaScript frontend.
 
 ## Features
 
-- **Question generation** for 8 topics (ML fundamentals, deep learning, NLP/transformers, LLMs, CV, MLOps, statistics, Python for ML) at junior, middle or senior level
-- **AI grading** from 0 to 10, with concrete strengths, gaps and a concise model answer
-- **Weak-spot report**: average score per topic, topics below 6/10 flagged, most frequent gaps ranked
-- **Offline demo mode**: runs without an API key using a built-in question bank and a simple heuristic grader
-- Fully tested: the LLM sits behind an interface, so tests run without network access
+- **8 roles**: ML Engineer, Data Scientist, Data Analyst, Backend, Frontend, QA / Game Tester, DevOps, Product Manager
+- **5 levels** from Intern to Lead, and 4 formats: technical, behavioral, mixed, system design
+- **Resume upload** (PDF, DOCX, TXT, MD), so Alex asks about your real projects and checks the skills you claim
+- **A different interview every time**: a bank of 288 questions by role and level, varied ways of asking, and no repeats from your saved interviews
+- **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores
+- **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
+- **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
+- **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
+- **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
+- **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
 
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY=...   # optional; without it the app runs in offline mode
-uvicorn app.main:app --reload
+cp .env.example .env            # Windows: copy .env.example .env
+uvicorn app.main:app --env-file .env
 ```
 
-Open http://localhost:8000. Interactive API docs are at http://localhost:8000/docs.
+Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http://localhost:8000. API docs are at http://localhost:8000/docs.
 
-## API
+## Privacy
+
+- The server stores nothing. Resumes are read in memory, and each request carries the whole interview.
+- Interviews are saved in the browser's local storage, and saving can be turned off in Settings. Unfinished ones include the profile so they can be continued. It is removed from the saved copy once the report is ready.
+- The profile stays in the browser's local storage until "Clear my details" is pressed.
+- Emails, links and phone numbers are removed from uploaded files. Names and addresses are not detected, so the extracted text is shown for editing first.
+- With an API key set, the profile and answers are sent to the Claude API.
+
+## How it works
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/health` | Status and mode (`claude` or `offline`) |
-| GET | `/api/topics` | Built-in topics |
-| POST | `/api/questions` | Generate questions: `{topic, difficulty, count}` |
-| POST | `/api/evaluate` | Grade an answer: `{question, answer}` |
-| POST | `/api/report` | Build a weak-spot report from graded answers |
-
-## Project layout
+| GET | `/api/options` | Roles, levels, formats, lengths, languages and styles |
+| POST | `/api/resume` | Turn a resume file into text |
+| POST | `/api/interview/turn` | Next interviewer message, from the setup and transcript |
+| POST | `/api/interview/report` | Hiring report |
+| GET | `/api/health` | Status and mode (`claude` or `demo`) |
 
 ```
 app/
-  main.py           FastAPI routes and error handling
-  llm.py            ClaudeTrainer (Claude API) and OfflineTrainer behind one interface
-  analytics.py      Pure report logic (per-topic averages, weak spots, recurring gaps)
-  models.py         Pydantic schemas, also used as structured-output schemas for Claude
-  question_bank.py  Topics and offline questions
-  static/index.html Single-page UI
-tests/              pytest suite with a fake LLM
+  catalog.py        Roles, levels, interview plans
+  question_bank.py  Questions by role, stage and difficulty
+  planner.py        Picks a different set of questions for each interview
+  models.py         Pydantic schemas, also used as structured-output schemas
+  resume.py         PDF, DOCX and text parsing
+  nonsense.py       Keyboard-mashing check for demo mode
+  interviewer.py    ClaudeInterviewer and DemoInterviewer behind one interface
+  main.py           Routes and error handling
+  static/           Frontend
+tests/              pytest suite, no network needed
 ```
+
+The model writes the questions and judgments, and the code keeps the guarantees: it decides the stage and when the interview ends, limits scores to the role's competencies, computes the overall score, and removes any quote the candidate did not actually say.
 
 ## Development
 
@@ -53,11 +70,8 @@ ruff check .
 pytest -q
 ```
 
-CI runs both on every push and pull request.
-
 ## Roadmap
 
-- Persist sessions and track progress over time (SQLite)
-- Adaptive interviews: ask follow-ups on weak answers
-- Voice mode (speech-to-text answers)
-- Deploy a public demo
+- Public demo with rate limits
+- Voice answers
+- Progress over time
