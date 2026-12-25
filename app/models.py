@@ -28,6 +28,25 @@ class InterviewFormat(StrEnum):
     system_design = "system_design"
 
 
+class InterviewLength(StrEnum):
+    short = "short"
+    standard = "standard"
+    long = "long"
+
+
+class Language(StrEnum):
+    en = "en"
+    ru = "ru"
+    pl = "pl"
+    kk = "kk"
+
+
+class Style(StrEnum):
+    friendly = "friendly"
+    neutral = "neutral"
+    strict = "strict"
+
+
 class Profile(BaseModel):
     """What the candidate says about themselves. Every field is optional."""
 
@@ -45,6 +64,9 @@ class Setup(BaseModel):
     role: str
     level: Level = Level.middle
     format: InterviewFormat = InterviewFormat.mixed
+    length: InterviewLength = InterviewLength.standard
+    language: Language = Language.en
+    style: Style = Style.neutral
     profile: Profile = Field(default_factory=Profile)
 
     @field_validator("role")

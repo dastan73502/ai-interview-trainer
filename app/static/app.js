@@ -18,7 +18,11 @@ function load(store, key) {
 function save(store, key, value) {
   try { value === null ? store.removeItem(key) : store.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
-const settings = { saveChats: true, showNotes: true, enterSends: false, ...load(localStorage, "settings") };
+const DEFAULTS = {
+  length: "standard", language: "en", style: "neutral", textSize: "normal",
+  saveChats: true, showNotes: true, showTimer: true, enterSends: false, readAloud: false,
+};
+const settings = { ...DEFAULTS, ...load(localStorage, "settings") };
 
 /* Saved interviews */
 function savedInterviews() {
@@ -72,18 +76,27 @@ function showTheme() {
   document.documentElement.dataset.theme = theme === "system" ? (systemDark.matches ? "dark" : "light") : theme;
 }
 systemDark.onchange = showTheme;
-$("themes").onchange = (event) => {
-  theme = event.target.value;
+$("themes").onchange = (event) => setTheme(event.target.value);
+function setTheme(value) {
+  theme = value;
   try { theme === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme); } catch { /* not saved */ }
   showTheme();
-};
+}
 
 /* Setup */
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
 function renderChoices(container, name, items, selected, withBlurb) {
   container.replaceChildren(...items.map((item) => {
     const input = el("input");
     Object.assign(input, { type: "radio", name, value: item.id, checked: item.id === selected });
-    return el("label", "option", input, withBlurb ? el("span", "", el("b", "", item.name), item.blurb) : el("span", "", item.name));
+    return el("label", "option", input, withBlurb ? el("span", "", el("b", "", item.name), item.blurb) : el("span", "", item.icon ? icon(item.icon) : null, item.name));
   }));
 }
 const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
@@ -102,6 +115,7 @@ function readSetup() {
   const skills = $("skills").value.split(/[,;\n]/).map((s) => s.trim().slice(0, 80)).filter(Boolean).slice(0, 30);
   return {
     role: chosen("role"), level: chosen("level"), format: chosen("format"),
+    length: settings.length, language: settings.language, style: settings.style,
     profile: {
       skills, education: $("education").value.trim(), experience: $("experience").value.trim(),
       projects: $("projects").value.trim(), resume_text: $("resume-text").value.trim(),
@@ -171,6 +185,23 @@ function addTurn(turn) {
   session.transcript.push({ speaker: "interviewer", text: turn.message, kind: turn.kind });
   session.last = turn;
   saveSession();
+  speak(turn.message);
+}
+
+function voiceFor(language) {
+  return window.speechSynthesis?.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(language));
+}
+function speak(text) {
+  window.speechSynthesis?.cancel();
+  const voice = settings.readAloud && voiceFor(session.setup.language || "en");
+  if (!voice) return;
+  // Chrome can cut off long speech, so it goes sentence by sentence.
+  for (const sentence of text.match(/[^.!?]+[.!?]*/g) || []) {
+    const speech = new SpeechSynthesisUtterance(sentence.trim());
+    speech.voice = voice;
+    speech.lang = voice.lang;
+    speechSynthesis.speak(speech);
+  }
 }
 
 function scoreBar({ name, score, comment }) {
@@ -316,13 +347,47 @@ function changeSetting(name, value) {
 }
 
 function applySettings() {
-  $("save-chats").checked = settings.saveChats;
-  $("show-notes").checked = settings.showNotes;
-  $("enter-sends").checked = settings.enterSends;
+  for (const input of document.querySelectorAll("[data-setting]")) input.checked = settings[input.dataset.setting];
+  document.documentElement.dataset.size = settings.textSize;
+  $("timer").hidden = !settings.showTimer;
+  if (!settings.readAloud) window.speechSynthesis?.cancel();
   $("notes-body").hidden = !settings.showNotes;
   $("toggle-notes").textContent = settings.showNotes ? "Hide" : "Show";
   $("toggle-notes").setAttribute("aria-expanded", String(settings.showNotes));
   $("answer").placeholder = `Answer as you would in a real interview. ${settings.enterSends ? "Enter" : "Ctrl+Enter"} sends.`;
+  if (options) showInterviewSettings();
+}
+
+function showInterviewSettings() {
+  const length = byId(options.lengths, settings.length);
+  const language = byId(options.languages, settings.language).name;
+  const style = byId(options.styles, settings.style);
+  $("length-note").textContent = `${length.answers} answers`;
+  $("style-note").textContent = style.blurb;
+  $("setup-summary").textContent = `${length.answers} answers, in ${language}, ${style.name.toLowerCase()} interviewer.`;
+  $("voice-note").textContent = voiceFor(settings.language)
+    ? "Uses a voice from your browser, which may be an online service."
+    : `Your browser has no ${language} voice, so nothing will be read.`;
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (options) showInterviewSettings(); };
+
+function renderSettings() {
+  renderChoices($("themes"), "theme", [
+    { id: "system", name: "System", icon: "system" }, { id: "light", name: "Light", icon: "light" }, { id: "dark", name: "Dark", icon: "dark" },
+  ], theme);
+  renderChoices($("sizes"), "textSize", [{ id: "normal", name: "Normal" }, { id: "large", name: "Large" }], settings.textSize);
+  renderChoices($("lengths"), "length", options.lengths, settings.length);
+  renderChoices($("styles"), "style", options.styles, settings.style);
+  $("set-language").value = settings.language;
+  applySettings();
+}
+
+function showTab(name) {
+  for (const button of $("tabs").children) {
+    const active = button.dataset.tab === name;
+    active ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current");
+    $(`tab-${button.dataset.tab}`).hidden = !active;
+  }
 }
 
 const interviewTitle = (setup) => `${byId(options.levels, setup.level).name} ${byId(options.roles, setup.role).name}`;
@@ -397,20 +462,34 @@ function removeSaved(question, keep) {
 const deleteSaved = ({ id }) => removeSaved("Delete this interview? This cannot be undone.", (item) => item.id !== id);
 $("delete-all").onclick = () => removeSaved("Delete all saved interviews? This cannot be undone.", () => false);
 
-$("open-settings").onclick = () => {
+function openSettings() {
   for (const name of ["role", "level", "format"]) $(`set-${name}`).value = chosen(name);
   renderSaved();
   $("settings").showModal();
-};
+}
+$("open-settings").onclick = openSettings;
+$("change-settings").onclick = () => { showTab("interview"); openSettings(); };
+$("tabs").onclick = (event) => { if (event.target.dataset.tab) showTab(event.target.dataset.tab); };
 $("close-settings").onclick = () => $("settings").close();
 $("settings").onclick = (event) => { if (event.target === $("settings")) $("settings").close(); };
-$("save-chats").onchange = (event) => {
-  changeSetting("saveChats", event.target.checked);
-  if (settings.saveChats && !busy) saveSession();
-  renderSaved();
+for (const input of document.querySelectorAll("[data-setting]")) {
+  input.onchange = () => {
+    changeSetting(input.dataset.setting, input.checked);
+    if (input.dataset.setting !== "saveChats") return;
+    if (settings.saveChats && !busy) saveSession();
+    renderSaved();
+  };
+}
+$("lengths").onchange = (event) => changeSetting("length", event.target.value);
+$("styles").onchange = (event) => changeSetting("style", event.target.value);
+$("sizes").onchange = (event) => changeSetting("textSize", event.target.value);
+$("set-language").onchange = (event) => changeSetting("language", event.target.value);
+$("reset-settings").onclick = () => {
+  Object.assign(settings, DEFAULTS);
+  save(localStorage, "settings", null);
+  setTheme("system");
+  renderSettings();
 };
-$("show-notes").onchange = (event) => changeSetting("showNotes", event.target.checked);
-$("enter-sends").onchange = (event) => changeSetting("enterSends", event.target.checked);
 for (const name of ["role", "level", "format"]) {
   $(`set-${name}`).onchange = (event) => {
     document.querySelector(`input[name="${name}"][value="${event.target.value}"]`).checked = true;
@@ -427,6 +506,7 @@ function leaveInterview() {
     saveSession();
     if (!isSaved() && !confirm("Leave this interview? It is not saved, so your answers will be lost.")) return false;
   }
+  window.speechSynthesis?.cancel();
   $("turn-error").textContent = "";
   $("retry").hidden = true;
   $("answer").value = "";
@@ -454,11 +534,11 @@ function render() {
 
 async function init() {
   showTheme();
-  applySettings();
-  renderChoices($("themes"), "theme", [{ id: "system", name: "System" }, { id: "light", name: "Light" }, { id: "dark", name: "Dark" }], theme);
+  showTab("interview");
   $("start").disabled = true;
   const [loaded, health] = await Promise.all([api("/api/options"), api("/api/health")]);
   options = loaded;
+  if (health.mode === "demo") options.languages = options.languages.filter((item) => item.id === "en");
   const draft = load(localStorage, "setup") || {};
   const pick = (list, id, fallback) => (byId(list, id) ? id : fallback);
   renderChoices($("roles"), "role", options.roles, pick(options.roles, draft.role, options.roles[0].id), true);
@@ -467,12 +547,18 @@ async function init() {
   for (const id of PROFILE_FIELDS) $(id).value = draft.profile?.[id] || "";
   $("resume-field").hidden = !$("resume-text").value;
   showChoiceNotes();
-  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["format", options.formats]]) {
+  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["format", options.formats], ["language", options.languages]]) {
     $(`set-${name}`).replaceChildren(...list.map((item) => new Option(item.name, item.id)));
   }
+  // Stored values may come from another version of the app.
+  for (const [name, list] of [["length", options.lengths], ["language", options.languages], ["style", options.styles]]) {
+    if (!byId(list, settings[name])) settings[name] = DEFAULTS[name];
+  }
+  renderSettings();
   $("ai-mode").textContent = health.mode === "demo" ? "AI mode: demo, without an API key." : "AI mode: Claude.";
   if (health.mode === "demo") {
     $("demo-banner").hidden = false;
+    $("language-note").hidden = false;
     $("privacy").textContent = "Saved only in this browser. In demo mode nothing is sent to Claude. Emails, links and phone numbers are removed from uploaded files.";
   }
   const stored = load(sessionStorage, "interview");

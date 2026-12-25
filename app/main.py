@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.catalog import LEVELS, PLANS, ROLES
+from app.catalog import LANGUAGES, LENGTHS, LEVELS, PLANS, ROLES, STYLES, total_answers
 from app.interviewer import DemoInterviewer, Interviewer, LLMError, default_interviewer
 from app.models import HiringReport, InterviewerTurn, InterviewRequest, ResumeText
 from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
@@ -62,6 +62,12 @@ def options() -> dict:
             {"id": key, "name": name, "stages": [stage for stage, _ in stages]}
             for key, (name, stages) in PLANS.items()
         ],
+        # Every format has the same number of answers, which a test checks.
+        "lengths": [
+            {"id": key, "name": name, "answers": total_answers("mixed", key)} for key, name in LENGTHS.items()
+        ],
+        "languages": [{"id": key, "name": name} for key, name in LANGUAGES.items()],
+        "styles": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb, _) in STYLES.items()],
     }
 
 

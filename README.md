@@ -13,7 +13,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
 - **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
-- **Settings**: light, dark or system theme, role, level and format, live notes, and how answers are sent
+- **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
 
 ## Quick start
@@ -40,7 +40,7 @@ Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/options` | Roles, levels and formats |
+| GET | `/api/options` | Roles, levels, formats, lengths, languages and styles |
 | POST | `/api/resume` | Turn a resume file into text |
 | POST | `/api/interview/turn` | Next interviewer message, from the setup and transcript |
 | POST | `/api/interview/report` | Hiring report |

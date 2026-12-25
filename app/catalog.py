@@ -151,7 +151,30 @@ LEVELS: dict[str, tuple[str, str]] = {
     "lead": ("Lead", "Architecture, people and strategy"),
 }
 
-# Each stage is (name, number of candidate answers). Every plan adds up to the same length.
+LENGTHS: dict[str, str] = {"short": "Short", "standard": "Standard", "long": "Long"}
+
+LANGUAGES: dict[str, str] = {"en": "English", "ru": "Russian", "pl": "Polish", "kk": "Kazakh"}
+
+# (name, what the candidate sees, what Claude is told)
+STYLES: dict[str, tuple[str, str, str]] = {
+    "friendly": (
+        "Friendly",
+        "Warm and encouraging",
+        "Warm and encouraging. Put the candidate at ease and acknowledge what was good before you go on.",
+    ),
+    "neutral": (
+        "Neutral",
+        "Calm and professional",
+        "Calm and professional. Keep reactions short and do not reveal how well it is going.",
+    ),
+    "strict": (
+        "Strict",
+        "Direct, with pressure and no hints",
+        "Direct and demanding, but never rude. Challenge claims, ask for proof and numbers, and give no hints or praise.",
+    ),
+}
+
+# Each stage is (name, number of candidate answers) at the standard length. Every plan adds up to the same total.
 PLANS: dict[str, tuple[str, list[tuple[str, int]]]] = {
     "technical": (
         "Technical",
@@ -194,22 +217,57 @@ DESIGN_QUESTIONS = [
 ]
 
 
-def stage_at(format_id: str, answers: int) -> int:
+# One extra demo question for each middle stage of a long interview.
+LONG_QUESTIONS = {
+    "technical": [
+        "Explain one concept from this field to someone who has never heard of it.",
+        "Which tool do you use most for this work, and what annoys you about it?",
+        "How would you check that your solution to that case really works?",
+    ],
+    "behavioral": [
+        "Which of your past projects taught you the most, and why?",
+        "Tell me about a time you helped someone else succeed.",
+        "Tell me about a promise or deadline you could not keep. What did you do?",
+    ],
+    "mixed": [
+        "Explain one concept from this field to someone who has never heard of it.",
+        "Which tool do you use most for this work, and what annoys you about it?",
+        "Tell me about a time you helped someone else succeed.",
+    ],
+    "system_design": [
+        "Who uses this system, and what do they do with it on a normal day?",
+        "What data do you store, and where does it live?",
+        "Which decision here would be the hardest to change later?",
+    ],
+}
+
+
+def stage_counts(format_id: str, length: str = "standard") -> list[int]:
+    """Answers per stage. Short has one each, long adds one to every stage between intro and wrap-up."""
+    counts = [count for _, count in PLANS[format_id][1]]
+    if length == "short":
+        return [1] * len(counts)
+    if length == "long":
+        return [counts[0], *(count + 1 for count in counts[1:-1]), counts[-1]]
+    return counts
+
+
+def stage_at(format_id: str, answers: int, length: str = "standard") -> int:
     """Index of the stage that the next interviewer message belongs to."""
-    stages = PLANS[format_id][1]
+    counts = stage_counts(format_id, length)
     end = 0
-    for i, (_, count) in enumerate(stages):
+    for i, count in enumerate(counts):
         end += count
         if answers < end:
             return i
-    return len(stages) - 1
+    return len(counts) - 1
 
 
-def total_answers(format_id: str) -> int:
-    return sum(count for _, count in PLANS[format_id][1])
+def total_answers(format_id: str, length: str = "standard") -> int:
+    return sum(stage_counts(format_id, length))
 
 
-def demo_questions(role_id: str, format_id: str) -> list[str]:
+def demo_questions(role_id: str, format_id: str, length: str = "standard") -> list[str]:
     """One question per slot of the plan, for running without an API key."""
     role = ROLES[role_id]
     intro = DEMO_GREETING + "To start, tell me about yourself and why you want this role."
@@ -220,4 +278,11 @@ def demo_questions(role_id: str, format_id: str) -> list[str]:
         "mixed": [*role.fundamentals[:2], *role.deep_dive, *BEHAVIORAL_QUESTIONS[:2]],
         "system_design": [q.format(case=role.case) for q in DESIGN_QUESTIONS],
     }[format_id]
-    return [intro, *middle, wrap_up]
+    questions, start = [intro], 0
+    for i, count in enumerate(stage_counts(format_id)[1:-1]):
+        stage = middle[start : start + count]
+        start += count
+        questions += stage[:1] if length == "short" else stage
+        if length == "long":
+            questions.append(LONG_QUESTIONS[format_id][i])
+    return [*questions, wrap_up]

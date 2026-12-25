@@ -189,3 +189,22 @@ def test_a_rejected_last_answer_does_not_finish_the_interview():
     interviewer, _ = claude_returning(draft(kind="redirect"))
     turn = interviewer.next_turn(SETUP, transcript(9))
     assert turn.kind == "redirect" and not turn.finished and turn.stage == 4
+
+
+def test_language_and_style_reach_claude_in_the_interview_and_the_report():
+    setup = SETUP.model_copy(update={"language": "kk", "style": "strict"})
+    interviewer, calls = claude_returning(draft())
+    interviewer.next_turn(setup, transcript(1))
+    reporter, report_calls = claude_returning(report_draft())
+    reporter.report(setup, transcript(1))
+    for call in calls + report_calls:
+        prompt = call["messages"][0]["content"]
+        assert "Interview language: Kazakh" in prompt and "Interviewer style: Direct and demanding" in prompt
+
+
+def test_short_interview_ends_after_five_answers():
+    setup = SETUP.model_copy(update={"length": "short"})
+    interviewer, calls = claude_returning(draft())
+    assert not interviewer.next_turn(setup, transcript(4)).finished
+    assert "message 5 of 5" in calls[0]["messages"][0]["content"]
+    assert interviewer.next_turn(setup, transcript(5)).finished

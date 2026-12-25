@@ -13,6 +13,9 @@ def test_pages_and_options(client):
     options = client.get("/api/options").json()
     assert len(options["roles"]) == 8
     assert [level["name"] for level in options["levels"]] == ["Intern", "Junior", "Middle", "Senior", "Lead"]
+    assert [(item["id"], item["answers"]) for item in options["lengths"]] == [("short", 5), ("standard", 9), ("long", 12)]
+    assert [item["id"] for item in options["languages"]] == ["en", "ru", "pl", "kk"]
+    assert [item["id"] for item in options["styles"]] == ["friendly", "neutral", "strict"]
     assert client.get("/api/health").json()["mode"] == "demo"
 
 
