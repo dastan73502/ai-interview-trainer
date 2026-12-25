@@ -88,7 +88,7 @@ class InterviewerDraft(BaseModel):
     message: str = Field(description="What the interviewer says next, 1 to 4 sentences")
     kind: Literal["question", "follow_up", "harder", "redirect", "closing"]
     competencies: list[CompetencyScore]
-    notes: list[str] = Field(description="Up to 3 short private notes on what to check next and why")
+    notes: list[str] = Field(description="Up to 3 short notes on what to check next and why. The candidate sees them, so give no hints")
 
 
 class InterviewerTurn(InterviewerDraft):
