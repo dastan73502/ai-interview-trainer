@@ -147,3 +147,44 @@ def test_demo_mode_without_a_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     assert isinstance(default_interviewer(), DemoInterviewer)
+
+
+def answer_all(interviewer, answers):
+    """Play an interview and return Alex's turns."""
+    turns, result = [], [interviewer.next_turn(SETUP, [])]
+    for text in answers:
+        turns += [
+            Turn(speaker="interviewer", text=result[-1].message, kind=result[-1].kind),
+            Turn(speaker="candidate", text=text, kind="answer"),
+        ]
+        result.append(interviewer.next_turn(SETUP, turns))
+    return result, turns
+
+
+def test_demo_rejects_mashing_repeats_the_question_and_keeps_the_stage():
+    result, _ = answer_all(DemoInterviewer(), ["f,pefepfef,", "I study AI and I like backend work."])
+    first, rejected, after = result
+    assert rejected.kind == "redirect" and first.message in rejected.message
+    assert rejected.stage == first.stage == 0
+    assert after.stage == 1 and after.kind != "redirect"
+
+
+def test_third_non_answer_ends_the_interview():
+    result, turns = answer_all(DemoInterviewer(), ["f,pefepfef,", ";ef,;e,fe;f,ef", "asdfasdf"])
+    assert [t.finished for t in result] == [False, False, False, True]
+    assert result[-1].kind == "closing"
+    report = DemoInterviewer().report(SETUP, turns)
+    assert all("not an answer" in m.summary for m in report.key_moments) and len(report.key_moments) == 3
+
+
+def test_claude_redirects_follow_the_same_rules():
+    interviewer, calls = claude_returning(draft(kind="redirect"))
+    result, _ = answer_all(interviewer, ["spam", "spam", "spam"])
+    assert [t.kind for t in result] == ["question", "redirect", "redirect", "closing"]
+    assert "ending the interview" in calls[-1]["messages"][0]["content"]
+
+
+def test_a_rejected_last_answer_does_not_finish_the_interview():
+    interviewer, _ = claude_returning(draft(kind="redirect"))
+    turn = interviewer.next_turn(SETUP, transcript(9))
+    assert turn.kind == "redirect" and not turn.finished and turn.stage == 4

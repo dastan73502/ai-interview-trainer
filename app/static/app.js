@@ -5,7 +5,7 @@ const VERDICTS = {
   lean_no_hire: "Lean no hire", no_hire: "No hire", not_assessed: "Not assessed",
 };
 const STATUSES = { confirmed: "Confirmed", partly: "Partly shown", not_shown: "Not shown", not_tested: "Not tested" };
-const TAGS = { follow_up: "Follow-up", harder: "Difficulty raised" };
+const TAGS = { follow_up: "Follow-up", harder: "Difficulty raised", redirect: "Not an answer" };
 
 let options = null;
 let session = null; // { setup, transcript, last, startedAt, report }

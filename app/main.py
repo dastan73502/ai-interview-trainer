@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.catalog import LEVELS, PLANS, ROLES
-from app.interviewer import DemoInterviewer, Interviewer, LLMError, count_answers, default_interviewer
+from app.interviewer import DemoInterviewer, Interviewer, LLMError, default_interviewer
 from app.models import HiringReport, InterviewerTurn, InterviewRequest, ResumeText
 from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
 
@@ -82,6 +82,6 @@ def next_turn(req: InterviewRequest, interviewer: CurrentInterviewer) -> Intervi
 
 @app.post("/api/interview/report")
 def report(req: InterviewRequest, interviewer: CurrentInterviewer) -> HiringReport:
-    if count_answers(req.transcript) == 0:
+    if len(req.transcript) < 2:
         raise HTTPException(status_code=422, detail="Answer at least one question to get a report.")
     return _llm_call(interviewer.report, req.setup, req.transcript)

@@ -10,6 +10,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **5 levels** from Intern to Lead, and 4 formats: technical, behavioral, mixed, system design
 - **Resume upload** (PDF, DOCX, TXT, MD), so Alex asks about your real projects and checks the skills you claim
 - **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores
+- **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
 - **Light and dark themes**
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
@@ -48,6 +49,7 @@ app/
   catalog.py      Roles, levels, interview plans, demo questions
   models.py       Pydantic schemas, also used as structured-output schemas
   resume.py       PDF, DOCX and text parsing
+  nonsense.py     Keyboard-mashing check for demo mode
   interviewer.py  ClaudeInterviewer and DemoInterviewer behind one interface
   main.py         Routes and error handling
   static/         Frontend

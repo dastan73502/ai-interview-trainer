@@ -55,7 +55,7 @@ class Setup(BaseModel):
         return value
 
 
-TurnKind = Literal["question", "follow_up", "harder", "closing", "answer"]
+TurnKind = Literal["question", "follow_up", "harder", "redirect", "closing", "answer"]
 
 
 class Turn(BaseModel):
@@ -86,7 +86,7 @@ class InterviewerDraft(BaseModel):
     """Shape the LLM must return for each interviewer turn."""
 
     message: str = Field(description="What the interviewer says next, 1 to 4 sentences")
-    kind: Literal["question", "follow_up", "harder", "closing"]
+    kind: Literal["question", "follow_up", "harder", "redirect", "closing"]
     competencies: list[CompetencyScore]
     notes: list[str] = Field(description="Up to 3 short private notes on what to check next and why")
 
