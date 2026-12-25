@@ -11,6 +11,7 @@ MAX_RESUME_CHARS = 20_000
 MAX_ANSWER_CHARS = 8_000
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
+QuestionText = Annotated[str, StringConstraints(max_length=500)]
 
 
 class Level(StrEnum):
@@ -68,6 +69,10 @@ class Setup(BaseModel):
     language: Language = Language.en
     style: Style = Style.neutral
     profile: Profile = Field(default_factory=Profile)
+    seed: int = Field(default=0, ge=0, lt=2**31, description="Picks the questions. Keep it for a whole interview")
+    recent_questions: list[QuestionText] = Field(
+        default_factory=list, max_length=20, description="Asked in earlier interviews, so avoid them"
+    )
 
     @field_validator("role")
     @classmethod

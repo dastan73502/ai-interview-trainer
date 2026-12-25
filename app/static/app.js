@@ -33,14 +33,20 @@ function isUsable(item) {
   return Boolean(item?.last && Array.isArray(item.transcript) && byId(options.roles, item.setup?.role)
     && byId(options.levels, item.setup.level) && byId(options.formats, item.setup.format));
 }
+// Alex avoids what this person was already asked for the same role.
+function recentQuestions(role) {
+  return savedInterviews().filter((item) => item.setup.role === role)
+    .flatMap((item) => item.transcript.filter((turn) => turn.speaker === "interviewer" && ["question", "harder"].includes(turn.kind)))
+    .map((turn) => turn.text.slice(0, 500)).slice(0, 20);
+}
 const answerCount = (item) => item.transcript.filter((turn) => turn.speaker === "candidate").length;
 
 function saveSession() {
   if (session && !session.report) session.elapsed = Date.now() - session.startedAt;
   save(sessionStorage, "interview", session);
   if (!session || !settings.saveChats || session.unsaved || !answerCount(session)) return;
-  // A finished interview no longer needs the resume.
-  const copy = session.report ? { ...session, setup: { ...session.setup, profile: {} } } : session;
+  // A finished interview no longer needs the resume or the earlier questions.
+  const copy = session.report ? { ...session, setup: { ...session.setup, profile: {}, recent_questions: [] } } : session;
   const others = savedInterviews().filter((item) => item.id !== session.id);
   const ok = save(localStorage, "interviews", [{ ...copy, savedAt: Date.now() }, ...others]);
   $("saved-status").textContent = ok ? "" : "The last interview could not be saved. Delete old ones to free space.";
@@ -116,6 +122,7 @@ function readSetup() {
   return {
     role: chosen("role"), level: chosen("level"), format: chosen("format"),
     length: settings.length, language: settings.language, style: settings.style,
+    seed: Math.floor(Math.random() * 2 ** 31), recent_questions: recentQuestions(chosen("role")),
     profile: {
       skills, education: $("education").value.trim(), experience: $("experience").value.trim(),
       projects: $("projects").value.trim(), resume_text: $("resume-text").value.trim(),

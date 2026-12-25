@@ -9,6 +9,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **8 roles**: ML Engineer, Data Scientist, Data Analyst, Backend, Frontend, QA / Game Tester, DevOps, Product Manager
 - **5 levels** from Intern to Lead, and 4 formats: technical, behavioral, mixed, system design
 - **Resume upload** (PDF, DOCX, TXT, MD), so Alex asks about your real projects and checks the skills you claim
+- **A different interview every time**: a bank of 288 questions by role and level, varied ways of asking, and no repeats from your saved interviews
 - **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
@@ -48,14 +49,16 @@ Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http
 
 ```
 app/
-  catalog.py      Roles, levels, interview plans, demo questions
-  models.py       Pydantic schemas, also used as structured-output schemas
-  resume.py       PDF, DOCX and text parsing
-  nonsense.py     Keyboard-mashing check for demo mode
-  interviewer.py  ClaudeInterviewer and DemoInterviewer behind one interface
-  main.py         Routes and error handling
-  static/         Frontend
-tests/            pytest suite, no network needed
+  catalog.py        Roles, levels, interview plans
+  question_bank.py  Questions by role, stage and difficulty
+  planner.py        Picks a different set of questions for each interview
+  models.py         Pydantic schemas, also used as structured-output schemas
+  resume.py         PDF, DOCX and text parsing
+  nonsense.py       Keyboard-mashing check for demo mode
+  interviewer.py    ClaudeInterviewer and DemoInterviewer behind one interface
+  main.py           Routes and error handling
+  static/           Frontend
+tests/              pytest suite, no network needed
 ```
 
 The model writes the questions and judgments, and the code keeps the guarantees: it decides the stage and when the interview ends, limits scores to the role's competencies, computes the overall score, and removes any quote the candidate did not actually say.

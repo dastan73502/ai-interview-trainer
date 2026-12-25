@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from app import question_bank as bank
 from app.interviewer import ClaudeInterviewer, DemoInterviewer, LLMError, default_interviewer
 from app.models import (
     ClaimedSkill,
@@ -164,8 +165,8 @@ def answer_all(interviewer, answers):
 def test_demo_rejects_mashing_repeats_the_question_and_keeps_the_stage():
     result, _ = answer_all(DemoInterviewer(), ["f,pefepfef,", "I study AI and I like backend work."])
     first, rejected, after = result
-    assert rejected.kind == "redirect" and rejected.message.endswith("why you want this role.")
-    assert "Hi, I'm Alex" not in rejected.message
+    assert rejected.kind == "redirect" and rejected.message.endswith(tuple(bank.INTRO_QUESTIONS))
+    assert not any(greeting in rejected.message for greeting in bank.GREETINGS)
     assert rejected.stage == first.stage == 0
     assert after.stage == 1 and after.kind != "redirect"
 
@@ -208,3 +209,19 @@ def test_short_interview_ends_after_five_answers():
     assert not interviewer.next_turn(setup, transcript(4)).finished
     assert "message 5 of 5" in calls[0]["messages"][0]["content"]
     assert interviewer.next_turn(setup, transcript(5)).finished
+
+
+def test_claude_gets_ideas_an_angle_and_the_questions_to_avoid():
+    setup = SETUP.model_copy(update={"seed": 7, "recent_questions": ["Old question?"]})
+    interviewer, calls = claude_returning(draft())
+    for answers in (4, 9):
+        interviewer.next_turn(setup, transcript(answers))
+    middle, closing = [call["messages"][0]["content"] for call in calls]
+    assert sum(question in middle for question in bank.ROLE_QUESTIONS[setup.role].hard_deep_dive) == 5
+    assert "Suggested angle" in middle and "Old question?" in middle
+    assert "Question ideas" not in closing
+
+
+def test_demo_interviews_differ():
+    first = {DemoInterviewer().next_turn(SETUP.model_copy(update={"seed": n}), []).message for n in range(12)}
+    assert len(first) >= 6

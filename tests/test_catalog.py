@@ -1,16 +1,6 @@
 import pytest
 
-from app.catalog import LENGTHS, PLANS, ROLES, demo_questions, stage_at, total_answers
-
-
-@pytest.mark.parametrize("role", ROLES)
-@pytest.mark.parametrize("format_id", PLANS)
-@pytest.mark.parametrize("length", LENGTHS)
-def test_demo_has_one_distinct_question_per_slot(role, format_id, length):
-    questions = demo_questions(role, format_id, length)
-    assert len(questions) == total_answers(format_id, length)
-    assert len(set(questions)) == len(questions)
-    assert not any("{" in q for q in questions)
+from app.catalog import PLANS, stage_at, total_answers
 
 
 def test_stages_advance_with_answers():
