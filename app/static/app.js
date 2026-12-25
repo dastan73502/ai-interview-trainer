@@ -8,7 +8,7 @@ const STATUSES = { confirmed: "Confirmed", partly: "Partly shown", not_shown: "N
 const TAGS = { follow_up: "Follow-up", harder: "Difficulty raised", redirect: "Not an answer" };
 
 let options = null;
-let session = null; // { setup, transcript, last, startedAt, report }
+let session = null; // { id, setup, transcript, last, startedAt, elapsed, report, draft, unsaved }
 let busy = false;
 
 // Storage can be blocked, so the app must work without it.
@@ -16,9 +16,32 @@ function load(store, key) {
   try { return JSON.parse(store.getItem(key)); } catch { return null; }
 }
 function save(store, key, value) {
-  try { value === null ? store.removeItem(key) : store.setItem(key, JSON.stringify(value)); } catch { /* not saved */ }
+  try { value === null ? store.removeItem(key) : store.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
-const saveSession = () => save(sessionStorage, "interview", session);
+const settings = { saveChats: true, showNotes: true, enterSends: false, ...load(localStorage, "settings") };
+
+/* Saved interviews */
+function savedInterviews() {
+  const list = load(localStorage, "interviews");
+  return Array.isArray(list) ? list.filter(isUsable) : [];
+}
+function isUsable(item) {
+  return Boolean(item?.last && Array.isArray(item.transcript) && byId(options.roles, item.setup?.role)
+    && byId(options.levels, item.setup.level) && byId(options.formats, item.setup.format));
+}
+const answerCount = (item) => item.transcript.filter((turn) => turn.speaker === "candidate").length;
+
+function saveSession() {
+  if (session && !session.report) session.elapsed = Date.now() - session.startedAt;
+  save(sessionStorage, "interview", session);
+  if (!session || !settings.saveChats || session.unsaved || !answerCount(session)) return;
+  // A finished interview no longer needs the resume.
+  const copy = session.report ? { ...session, setup: { ...session.setup, profile: {} } } : session;
+  const others = savedInterviews().filter((item) => item.id !== session.id);
+  const ok = save(localStorage, "interviews", [{ ...copy, savedAt: Date.now() }, ...others]);
+  $("saved-status").textContent = ok ? "" : "The last interview could not be saved. Delete old ones to free space.";
+}
+const isSaved = () => savedInterviews().some((item) => item.id === session.id && item.transcript.length === session.transcript.length);
 
 // Text always goes in as text nodes, never as HTML.
 function el(tag, className, ...children) {
@@ -41,13 +64,17 @@ async function api(path, body) {
 const byId = (list, id) => list.find((item) => item.id === id);
 
 /* Theme */
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+let theme = "system";
+try { theme = localStorage.getItem("theme") || "system"; } catch { /* not saved */ }
+
 function showTheme() {
-  $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme";
+  document.documentElement.dataset.theme = theme === "system" ? (systemDark.matches ? "dark" : "light") : theme;
 }
-$("theme").onclick = () => {
-  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("theme", theme); } catch { /* not saved */ }
+systemDark.onchange = showTheme;
+$("themes").onchange = (event) => {
+  theme = event.target.value;
+  try { theme === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", theme); } catch { /* not saved */ }
   showTheme();
 };
 
@@ -112,7 +139,7 @@ $("drop").ondrop = (event) => {
 $("clear-profile").onclick = () => {
   PROFILE_FIELDS.forEach((id) => { $(id).value = ""; });
   $("resume-field").hidden = true;
-  $("resume-status").textContent = "Your details were cleared.";
+  $("resume-status").textContent = "Your details were cleared from this form.";
   saveDraft();
 };
 $("setup").oninput = (event) => {
@@ -130,7 +157,7 @@ $("setup").onsubmit = async (event) => {
   try {
     const setup = readSetup();
     const turn = await api("/api/interview/turn", { setup, transcript: [] });
-    session = { setup, transcript: [], startedAt: Date.now(), report: null };
+    session = { id: `${Date.now()}-${Math.random()}`, setup, transcript: [], startedAt: Date.now(), report: null };
     addTurn(turn);
   } catch (error) { $("setup-error").textContent = error.message; }
   busy = false;
@@ -154,6 +181,14 @@ function scoreBar({ name, score, comment }) {
     el("div", "track", fill), comment ? el("div", "muted", comment) : null);
 }
 
+function messageList(transcript) {
+  return transcript.map((turn) => {
+    const you = turn.speaker === "candidate";
+    return el("div", `message ${you ? "you" : ""}`, el("small", "", you ? "You" : "Alex"),
+      el("div", "bubble", turn.text), TAGS[turn.kind] ? el("div", "tag", TAGS[turn.kind]) : null);
+  });
+}
+
 function renderInterview() {
   const { setup, transcript, last } = session;
   $("stages").replaceChildren(...byId(options.formats, setup.format).stages.map((name, i, all) => {
@@ -162,11 +197,7 @@ function renderInterview() {
     if (!done && i === last.stage) node.setAttribute("aria-current", "step");
     return node;
   }));
-  $("messages").replaceChildren(...transcript.map((turn) => {
-    const you = turn.speaker === "candidate";
-    return el("div", `message ${you ? "you" : ""}`, el("small", "", you ? "You" : "Alex"),
-      el("div", "bubble", turn.text), TAGS[turn.kind] ? el("div", "tag", TAGS[turn.kind]) : null);
-  }));
+  $("messages").replaceChildren(...messageList(transcript));
   $("live-scores").replaceChildren(...last.competencies.map(scoreBar));
   $("live-notes").replaceChildren(...(last.notes.length ? last.notes : ["Nothing noted yet."]).map((note) => el("li", "", note)));
   $("send").hidden = last.finished;
@@ -199,7 +230,9 @@ async function sendAnswer() {
   $("answer").value = "";
   renderInterview();
   try {
-    addTurn(await api("/api/interview/turn", { setup: session.setup, transcript: session.transcript }));
+    const turn = await api("/api/interview/turn", { setup: session.setup, transcript: session.transcript });
+    session.draft = "";
+    addTurn(turn);
     setBusy(false);
   } catch (error) {
     // Give the answer back so nothing is lost.
@@ -232,15 +265,11 @@ async function getReport() {
 
 $("compose").onsubmit = (event) => { event.preventDefault(); sendAnswer(); };
 $("answer").onkeydown = (event) => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); sendAnswer(); }
+  if (event.key !== "Enter" || event.isComposing) return;
+  if (event.ctrlKey || event.metaKey || (settings.enterSends && !event.shiftKey)) { event.preventDefault(); sendAnswer(); }
 };
 $("finish").onclick = getReport;
-$("toggle-notes").onclick = () => {
-  const hide = !$("notes-body").hidden;
-  $("notes-body").hidden = hide;
-  $("toggle-notes").textContent = hide ? "Show" : "Hide";
-  $("toggle-notes").setAttribute("aria-expanded", String(!hide));
-};
+$("toggle-notes").onclick = () => changeSetting("showNotes", !settings.showNotes);
 setInterval(() => {
   if (!session || session.report) return;
   const seconds = Math.floor((Date.now() - session.startedAt) / 1000);
@@ -250,8 +279,8 @@ setInterval(() => {
 /* Report */
 function renderReport() {
   const { report, setup, transcript } = session;
-  const answers = transcript.filter((turn) => turn.speaker === "candidate").length;
-  const role = `${byId(options.levels, setup.level).name} ${byId(options.roles, setup.role).name}`;
+  const answers = answerCount(session);
+  const role = interviewTitle(setup);
   const stat = (label, value) => el("div", "stat", label, el("div", "big", value));
   const list = (tag, items) => el(tag, "", ...items.map((item) => el("li", "", item)));
 
@@ -268,23 +297,145 @@ function renderReport() {
   }
   cards.push(el("section", "card", el("h2", "", "Practice plan"), list("ol", report.practice_plan)));
 
+  const chat = el("details", "card conversation", el("summary", "", "Full conversation"), el("div", "messages", ...messageList(transcript)));
+
   const again = el("button", "primary", "Start another interview");
   again.onclick = restart;
   $("report").replaceChildren(
     el("div", "card verdict",
       el("div", "", el("div", "muted", `Alex's verdict for ${role}`), el("h1", "", VERDICTS[report.verdict]), el("p", "", report.summary)),
       report.overall_score === null ? null : stat("Overall", `${report.overall_score}/10`), stat("Answers", String(answers))),
-    el("div", "report-grid", ...cards), again);
+    el("div", "report-grid", ...cards), chat, again);
+}
+
+/* Settings */
+function changeSetting(name, value) {
+  settings[name] = value;
+  save(localStorage, "settings", settings);
+  applySettings();
+}
+
+function applySettings() {
+  $("save-chats").checked = settings.saveChats;
+  $("show-notes").checked = settings.showNotes;
+  $("enter-sends").checked = settings.enterSends;
+  $("notes-body").hidden = !settings.showNotes;
+  $("toggle-notes").textContent = settings.showNotes ? "Hide" : "Show";
+  $("toggle-notes").setAttribute("aria-expanded", String(settings.showNotes));
+  $("answer").placeholder = `Answer as you would in a real interview. ${settings.enterSends ? "Enter" : "Ctrl+Enter"} sends.`;
+}
+
+const interviewTitle = (setup) => `${byId(options.levels, setup.level).name} ${byId(options.roles, setup.role).name}`;
+
+function interviewResult({ report }) {
+  if (!report) return "In progress";
+  return VERDICTS[report.verdict] + (report.overall_score === null ? "" : `, ${report.overall_score}/10`);
+}
+
+function renderSaved() {
+  const list = savedInterviews();
+  $("delete-all").hidden = !list.length;
+  $("saved-list").replaceChildren(...(list.length ? list.map((item) => {
+    const title = interviewTitle(item.setup);
+    const when = new Date(item.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const count = answerCount(item);
+    const button = (label, action) => {
+      const node = el("button", "link", label);
+      node.type = "button";
+      node.setAttribute("aria-label", `${label}: ${title}, ${when}`);
+      node.onclick = () => action(item);
+      return node;
+    };
+    return el("div", "saved",
+      el("div", "saved-info", el("b", "", title), el("div", "muted", `${when}, ${byId(options.formats, item.setup.format).name}, ${count} ${count === 1 ? "answer" : "answers"}`),
+        el("div", "status", interviewResult(item))),
+      el("div", "saved-actions", button(item.report ? "Open" : "Continue", openSaved), button("Download", downloadSaved), button("Delete", deleteSaved)));
+  }) : [el("p", "muted", "Nothing saved yet. An interview appears here after your first answer.")]));
+}
+
+function openSaved(item) {
+  if (item.id !== session?.id) {
+    if (!leaveInterview()) return;
+    const { savedAt, ...rest } = item;
+    session = { ...rest, startedAt: Date.now() - (item.elapsed || 0) };
+    save(sessionStorage, "interview", session);
+    $("answer").value = session.draft || "";
+    render();
+    scrollTo(0, 0);
+  }
+  $("settings").close();
+}
+
+function downloadSaved(item) {
+  const { report, transcript, setup } = item;
+  const lines = [`${interviewTitle(setup)} interview`, `${new Date(item.savedAt).toLocaleString("en-GB")}, ${interviewResult(item)}`, ""];
+  for (const turn of transcript) lines.push(`${turn.speaker === "candidate" ? "You" : "Alex"}: ${turn.text}`, "");
+  if (report) {
+    lines.push("REPORT", report.summary, "");
+    for (const { name, score, comment } of report.scorecard) lines.push(`${name}: ${score === null ? "not scored" : `${score}/10`}. ${comment}`);
+    lines.push("", "Practice plan", ...report.practice_plan.map((step, i) => `${i + 1}. ${step}`));
+  }
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/plain;charset=utf-8" }));
+  link.download = `interview-${setup.role}-${new Date(item.savedAt).toISOString().slice(0, 10)}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function removeSaved(question, keep) {
+  if (!confirm(question)) return;
+  const kept = savedInterviews().filter(keep);
+  save(localStorage, "interviews", kept.length ? kept : null);
+  // The open interview stays on screen, but a deleted one must not come back.
+  if (session && !kept.some((item) => item.id === session.id)) {
+    session.unsaved = true;
+    save(sessionStorage, "interview", session);
+  }
+  $("saved-status").textContent = "";
+  renderSaved();
+}
+const deleteSaved = ({ id }) => removeSaved("Delete this interview? This cannot be undone.", (item) => item.id !== id);
+$("delete-all").onclick = () => removeSaved("Delete all saved interviews? This cannot be undone.", () => false);
+
+$("open-settings").onclick = () => {
+  for (const name of ["role", "level", "format"]) $(`set-${name}`).value = chosen(name);
+  renderSaved();
+  $("settings").showModal();
+};
+$("close-settings").onclick = () => $("settings").close();
+$("settings").onclick = (event) => { if (event.target === $("settings")) $("settings").close(); };
+$("save-chats").onchange = (event) => {
+  changeSetting("saveChats", event.target.checked);
+  if (settings.saveChats && !busy) saveSession();
+  renderSaved();
+};
+$("show-notes").onchange = (event) => changeSetting("showNotes", event.target.checked);
+$("enter-sends").onchange = (event) => changeSetting("enterSends", event.target.checked);
+for (const name of ["role", "level", "format"]) {
+  $(`set-${name}`).onchange = (event) => {
+    document.querySelector(`input[name="${name}"][value="${event.target.value}"]`).checked = true;
+    showChoiceNotes();
+    saveDraft();
+  };
 }
 
 /* App */
-function restart() {
-  if (busy || (session && !session.report && !confirm("Leave this interview? Your answers will be lost."))) return;
-  session = null;
-  saveSession();
+function leaveInterview() {
+  if (busy) { $("saved-status").textContent = "Wait for Alex to reply first."; return false; }
+  if (session && !session.report) {
+    session.draft = $("answer").value;
+    saveSession();
+    if (!isSaved() && !confirm("Leave this interview? It is not saved, so your answers will be lost.")) return false;
+  }
   $("turn-error").textContent = "";
   $("retry").hidden = true;
   $("answer").value = "";
+  return true;
+}
+function restart() {
+  if (!leaveInterview()) return;
+  session = null;
+  saveSession();
   render();
   scrollTo(0, 0);
 }
@@ -303,6 +454,8 @@ function render() {
 
 async function init() {
   showTheme();
+  applySettings();
+  renderChoices($("themes"), "theme", [{ id: "system", name: "System" }, { id: "light", name: "Light" }, { id: "dark", name: "Dark" }], theme);
   $("start").disabled = true;
   const [loaded, health] = await Promise.all([api("/api/options"), api("/api/health")]);
   options = loaded;
@@ -314,12 +467,20 @@ async function init() {
   for (const id of PROFILE_FIELDS) $(id).value = draft.profile?.[id] || "";
   $("resume-field").hidden = !$("resume-text").value;
   showChoiceNotes();
+  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["format", options.formats]]) {
+    $(`set-${name}`).replaceChildren(...list.map((item) => new Option(item.name, item.id)));
+  }
+  $("ai-mode").textContent = health.mode === "demo" ? "AI mode: demo, without an API key." : "AI mode: Claude.";
   if (health.mode === "demo") {
     $("demo-banner").hidden = false;
     $("privacy").textContent = "Saved only in this browser. In demo mode nothing is sent to Claude. Emails, links and phone numbers are removed from uploaded files.";
   }
   const stored = load(sessionStorage, "interview");
-  if (stored?.last && byId(options.roles, stored.setup?.role)) session = stored;
+  if (isUsable(stored)) {
+    session = { ...stored, id: stored.id || `${stored.startedAt}` };
+    $("answer").value = session.draft || "";
+  }
+  $("open-settings").disabled = false;
   $("start").disabled = false;
   render();
 }

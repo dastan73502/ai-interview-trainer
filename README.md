@@ -12,7 +12,8 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
-- **Light and dark themes**
+- **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
+- **Settings**: light, dark or system theme, role, level and format, live notes, and how answers are sent
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
 
 ## Quick start
@@ -30,6 +31,7 @@ Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http
 ## Privacy
 
 - The server stores nothing. Resumes are read in memory, and each request carries the whole interview.
+- Interviews are saved in the browser's local storage, and saving can be turned off in Settings. Unfinished ones include the profile so they can be continued. It is removed from the saved copy once the report is ready.
 - The profile stays in the browser's local storage until "Clear my details" is pressed.
 - Emails, links and phone numbers are removed from uploaded files. Names and addresses are not detected, so the extracted text is shown for editing first.
 - With an API key set, the profile and answers are sent to the Claude API.
@@ -69,4 +71,4 @@ pytest -q
 
 - Public demo with rate limits
 - Voice answers
-- Interview history and progress over time
+- Progress over time

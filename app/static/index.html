@@ -26,7 +26,7 @@
   </div>
   <div class="header-actions">
     <button class="ghost" id="restart" hidden>New interview</button>
-    <button class="ghost" id="theme"></button>
+    <button class="ghost" id="open-settings" aria-haspopup="dialog" disabled>Settings</button>
   </div>
 </header>
 
@@ -87,5 +87,35 @@
 
   <section id="report" hidden></section>
 </main>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" class="ghost" id="close-settings">Close</button></div>
+  <div class="dialog-body">
+    <section>
+      <div class="actions"><h3>Saved interviews</h3><button type="button" class="link push" id="delete-all">Delete all</button></div>
+      <label class="switch"><input type="checkbox" id="save-chats"><span>Save interviews automatically<small>Kept only in this browser. Unfinished ones include your resume, so you can continue them.</small></span></label>
+      <p class="error" id="saved-status" role="status"></p>
+      <div id="saved-list"></div>
+    </section>
+    <section>
+      <h3>Theme</h3>
+      <div class="chips" id="themes"></div>
+    </section>
+    <section>
+      <h3>Next interview</h3>
+      <div class="selects">
+        <label class="field">Role<select id="set-role"></select></label>
+        <label class="field">Level<select id="set-level"></select></label>
+        <label class="field">Format<select id="set-format"></select></label>
+      </div>
+    </section>
+    <section>
+      <h3>During the interview</h3>
+      <label class="switch"><input type="checkbox" id="show-notes"><span>Show Alex's live notes and scores<small>Turn off for a more realistic interview.</small></span></label>
+      <label class="switch"><input type="checkbox" id="enter-sends"><span>Send answers with Enter<small>Shift+Enter starts a new line.</small></span></label>
+    </section>
+    <p class="muted" id="ai-mode"></p>
+  </div>
+</dialog>
 </body>
 </html>

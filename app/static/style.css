@@ -48,7 +48,7 @@ legend { padding: 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; margin-top: 16px; }
 .wide { grid-column: 1 / -1; }
 label.field { display: block; font-size: 13px; font-weight: 600; }
-input[type="text"], textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--field); border-radius: 10px; font: 16px/1.5 Inter, system-ui, sans-serif; background: transparent; color: inherit; }
+input[type="text"], textarea, select { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--field); border-radius: 10px; font: 16px/1.5 Inter, system-ui, sans-serif; background: transparent; color: inherit; }
 textarea { resize: vertical; }
 .drop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 2px dashed var(--field); border-radius: 12px; padding: 16px; margin-top: 12px; }
 .drop.over { border-color: var(--acc); background: var(--acc-soft); }
@@ -72,7 +72,7 @@ textarea { resize: vertical; }
 .interview { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .chat { flex: 999 1 560px; display: flex; flex-direction: column; gap: 14px; }
 .notes { flex: 1 1 300px; }
-#messages { display: flex; flex-direction: column; gap: 14px; }
+#messages, .messages { display: flex; flex-direction: column; gap: 14px; }
 .message { display: flex; flex-direction: column; align-items: flex-start; }
 .message.you { align-items: flex-end; }
 .message small { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -104,6 +104,28 @@ ul, ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; g
 .status { font-size: 13px; font-weight: 600; color: var(--muted); }
 .status.confirmed { color: var(--good-ink); }
 .status.partly, .status.not_shown { color: var(--warn-ink); }
+
+.conversation { margin-bottom: 20px; }
+.conversation summary { cursor: pointer; font-weight: 600; font-size: 17px; }
+.conversation .messages { margin-top: 16px; }
+
+dialog { width: min(640px, calc(100vw - 24px)); max-height: min(860px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(10 12 18 / .55); }
+body:has(dialog[open]) { overflow: hidden; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.dialog-head h2 { margin: 0; font-size: 20px; }
+.dialog-body { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 26px; }
+h3 { margin: 0 0 8px; font-size: 15px; }
+.dialog-body .actions h3 { margin: 0; }
+select { background: var(--card); min-height: 46px; }
+.selects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.switch { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer; font-weight: 600; font-size: 14px; }
+.switch input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--acc); }
+.switch small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.saved { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.saved-info { flex: 1 1 260px; }
+#saved-list { margin-top: 8px; }
 
 @media (max-width: 600px) {
   header { padding: 12px 16px; }
