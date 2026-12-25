@@ -164,7 +164,8 @@ def answer_all(interviewer, answers):
 def test_demo_rejects_mashing_repeats_the_question_and_keeps_the_stage():
     result, _ = answer_all(DemoInterviewer(), ["f,pefepfef,", "I study AI and I like backend work."])
     first, rejected, after = result
-    assert rejected.kind == "redirect" and first.message in rejected.message
+    assert rejected.kind == "redirect" and rejected.message.endswith("why you want this role.")
+    assert "Hi, I'm Alex" not in rejected.message
     assert rejected.stage == first.stage == 0
     assert after.stage == 1 and after.kind != "redirect"
 

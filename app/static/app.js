@@ -156,8 +156,8 @@ function scoreBar({ name, score, comment }) {
 
 function renderInterview() {
   const { setup, transcript, last } = session;
-  $("stages").replaceChildren(...byId(options.formats, setup.format).stages.map((name, i) => {
-    const done = i < last.stage || last.finished;
+  $("stages").replaceChildren(...byId(options.formats, setup.format).stages.map((name, i, all) => {
+    const done = i < last.stage || (last.finished && last.stage === all.length - 1);
     const node = el("span", `stage ${done ? "done" : i === last.stage ? "now" : ""}`, (done ? "Done: " : "") + name);
     if (!done && i === last.stage) node.setAttribute("aria-current", "step");
     return node;

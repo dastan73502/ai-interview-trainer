@@ -8,7 +8,7 @@ from typing import Protocol
 import anthropic
 from pydantic import ValidationError
 
-from app.catalog import LEVELS, PLANS, ROLES, demo_questions, stage_at, total_answers
+from app.catalog import DEMO_GREETING, LEVELS, PLANS, ROLES, demo_questions, stage_at, total_answers
 from app.models import (
     ClaimedSkill,
     CompetencyScore,
@@ -236,6 +236,7 @@ class DemoInterviewer:
     @staticmethod
     def _redirect(transcript: list[Turn]) -> str:
         question = next(t.text for t in reversed(transcript) if t.speaker == "interviewer" and t.kind != "redirect")
+        question = question.removeprefix(DEMO_GREETING)
         return [
             f"That does not look like an answer, so I can't work with it. Let's try again. {question}",
             f"That is still not an answer. If it happens again, I will end the interview. Once more: {question}",

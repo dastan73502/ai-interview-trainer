@@ -181,6 +181,8 @@ BEHAVIORAL_QUESTIONS = [
     "Describe a time when you received hard feedback. What did you do with it?",
 ]
 
+DEMO_GREETING = "Hi, I'm Alex. Thanks for joining. "
+
 DESIGN_QUESTIONS = [
     "Let's design {case}. What would you ask me before you start?",
     "Which requirements matter most here, and which would you leave out of a first version?",
@@ -210,7 +212,7 @@ def total_answers(format_id: str) -> int:
 def demo_questions(role_id: str, format_id: str) -> list[str]:
     """One question per slot of the plan, for running without an API key."""
     role = ROLES[role_id]
-    intro = "Hi, I'm Alex. Thanks for joining. To start, tell me about yourself and why you want this role."
+    intro = DEMO_GREETING + "To start, tell me about yourself and why you want this role."
     wrap_up = "We are almost done. Which answer today would you like to improve, and how?"
     middle = {
         "technical": [*role.fundamentals, *role.deep_dive, f"Last big one: how would you approach {role.case}?"],
