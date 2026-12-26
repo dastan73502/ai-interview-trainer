@@ -52,13 +52,13 @@ ROLES: dict[str, Role] = {
         ["Product sense", "Metrics", "Prioritization", "Stakeholders", "Communication"],
     ),
     "sales_manager": Role(
-        "Sales Manager",
+        "Sales",
         "Customer needs, objections, negotiation",
         ["Customer needs", "Objection handling", "Negotiation", "Planning", "Communication"],
         "other",
     ),
     "marketing_specialist": Role(
-        "Marketing Specialist",
+        "Marketing",
         "Audience, campaigns, results",
         ["Audience insight", "Campaign planning", "Analytics", "Creativity", "Communication"],
         "other",
@@ -70,19 +70,19 @@ ROLES: dict[str, Role] = {
         "other",
     ),
     "accountant": Role(
-        "Accountant",
+        "Accounting",
         "Bookkeeping, reporting, controls",
         ["Accounting basics", "Accuracy", "Reporting", "Ethics & controls", "Communication"],
         "other",
     ),
     "hr_recruiter": Role(
-        "HR / Recruiter",
+        "HR and Recruiting",
         "Hiring, onboarding, people issues",
         ["Hiring", "Fairness & confidentiality", "People issues", "Planning", "Communication"],
         "other",
     ),
     "office_administrator": Role(
-        "Office Administrator",
+        "Office Administration",
         "Organization, documents, suppliers",
         ["Organization", "Accuracy", "Problem solving", "Service", "Communication"],
         "other",
@@ -97,6 +97,20 @@ LEVELS: dict[str, tuple[str, str]] = {
     "senior": ("Senior", "Ownership, ambiguity, hard decisions"),
     "lead": ("Lead", "Strategy, people and big decisions"),
 }
+
+# Level names used outside IT, where "Middle" means little.
+OTHER_LEVELS = {
+    "intern": "Trainee",
+    "junior": "Assistant",
+    "middle": "Specialist",
+    "senior": "Senior specialist",
+    "lead": "Head / Manager",
+}
+
+
+def level_name(level_id: str, group: str) -> str:
+    return OTHER_LEVELS[level_id] if group == "other" else LEVELS[level_id][0]
+
 
 LENGTHS: dict[str, str] = {"short": "Short", "standard": "Standard", "long": "Long"}
 

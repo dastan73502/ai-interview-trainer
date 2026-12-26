@@ -9,7 +9,17 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.catalog import LANGUAGES, LENGTHS, LEVELS, PLANS, ROLES, STYLES, format_labels, total_answers
+from app.catalog import (
+    LANGUAGES,
+    LENGTHS,
+    LEVELS,
+    PLANS,
+    ROLES,
+    STYLES,
+    format_labels,
+    level_name,
+    total_answers,
+)
 from app.interviewer import DemoInterviewer, Interviewer, LLMError, RoleError, default_interviewer
 from app.models import CustomRole, HiringReport, InterviewerTurn, InterviewRequest, ResumeText, RoleRequest
 from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
@@ -61,7 +71,10 @@ def options() -> dict:
         "roles": [
             {"id": key, "name": role.name, "blurb": role.blurb, "group": role.group} for key, role in ROLES.items()
         ],
-        "levels": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb) in LEVELS.items()],
+        "levels": [
+            {"id": key, "blurb": blurb} | {group: {"name": level_name(key, group)} for group in ("it", "other")}
+            for key, (_, blurb) in LEVELS.items()
+        ],
         "formats": [
             {"id": key}
             | {group: dict(zip(("name", "stages"), format_labels(key, group), strict=True)) for group in ("it", "other")}

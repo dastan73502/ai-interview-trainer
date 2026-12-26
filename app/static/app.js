@@ -115,7 +115,7 @@ function renderChoices(container, name, items, selected, withBlurb) {
     return el("label", "option", input, withBlurb ? el("span", "", el("b", "", item.name), item.blurb) : el("span", "", item.icon ? icon(item.icon) : null, item.name));
   }));
 }
-const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
 
 function renderRoles(selected) {
   const groups = [["it", "IT"], ["other", "Other jobs"]].map(([group, title]) => {
@@ -126,20 +126,26 @@ function renderRoles(selected) {
   $("roles").replaceChildren(...groups);
 }
 
-// Format names depend on whether the role is an IT one.
-function renderFormats(selected) {
-  const { group } = byId(options.roles, chosen("role"));
-  const formats = options.formats.map((item) => ({ id: item.id, name: item[group].name }));
-  renderChoices($("formats"), "format", formats, selected);
-  $("formats").dataset.group = group;
-  $("set-format").replaceChildren(...formats.map((item) => new Option(item.name, item.id)));
-  $("set-format").value = selected;
+// Level and format names depend on whether the role is an IT one.
+function renderGroupChoices(group, level, format) {
+  for (const [name, list, selected] of [["level", options.levels, level], ["format", options.formats, format]]) {
+    const items = list.map((item) => ({ id: item.id, name: item[group].name }));
+    renderChoices($(`${name}s`), name, items, selected);
+    $(`set-${name}`).replaceChildren(...items.map((item) => new Option(item.name, item.id)));
+    $(`set-${name}`).value = selected;
+  }
+  $("setup").dataset.group = group;
 }
 
 function showChoiceNotes() {
+  const role = byId(options.roles, chosen("role"));
+  $("setup-details").hidden = !role;
+  $("role-hint").hidden = Boolean(role);
+  for (const name of ["level", "format"]) $(`set-${name}`).disabled = !role;
+  const group = role?.group || "it";
+  // Redrawing would drop keyboard focus, so it happens only when the names change.
+  if ($("setup").dataset.group !== group) renderGroupChoices(group, chosen("level"), chosen("format"));
   $("level-note").textContent = byId(options.levels, chosen("level")).blurb;
-  const { group } = byId(options.roles, chosen("role"));
-  if ($("formats").dataset.group !== group) renderFormats(chosen("format")); // redrawing would drop keyboard focus
   $("format-note").textContent = byId(options.formats, chosen("format"))[group].stages.join(", ");
   $("custom-fields").hidden = chosen("role") !== CUSTOM_ROLE.id;
 }
@@ -209,7 +215,9 @@ $("clear-profile").onclick = () => {
 };
 $("setup").oninput = (event) => {
   if (event.target.type === "file") return;
+  const firstChoice = $("setup-details").hidden;
   showChoiceNotes();
+  if (firstChoice) $("level-field").scrollIntoView({ block: "nearest" });
   saveDraft();
 };
 $("setup").onsubmit = async (event) => {
@@ -443,7 +451,8 @@ function showTab(name) {
   }
 }
 
-const interviewTitle = (setup) => `${byId(options.levels, setup.level).name} ${roleOf(setup).name}`;
+const levelOf = (setup) => byId(options.levels, setup.level)[roleOf(setup).group].name;
+const interviewTitle = (setup) => roleOf(setup).group === "it" ? `${levelOf(setup)} ${roleOf(setup).name}` : `${roleOf(setup).name}, ${levelOf(setup)}`;
 
 function interviewResult({ report }) {
   if (!report) return "In progress";
@@ -516,7 +525,7 @@ const deleteSaved = ({ id }) => removeSaved("Delete this interview? This cannot 
 $("delete-all").onclick = () => removeSaved("Delete all saved interviews? This cannot be undone.", () => false);
 
 function openSettings() {
-  for (const name of ["role", "level", "format"]) $(`set-${name}`).value = chosen(name);
+  for (const name of ["role", "level", "format"]) $(`set-${name}`).value = chosen(name) || "";
   renderSaved();
   $("settings").showModal();
 }
@@ -579,7 +588,7 @@ function render() {
   for (const id of ["setup", "interview", "report"]) $(id).hidden = id !== screen;
   $("restart").hidden = screen === "setup";
   $("subtitle").textContent = session
-    ? `${roleOf(session.setup).name}, ${byId(options.levels, session.setup.level).name}, with Alex`
+    ? `${roleOf(session.setup).name}, ${levelOf(session.setup)}, with Alex`
     : "Practice with Alex, your AI interviewer";
   if (screen === "interview") renderInterview();
   if (screen === "report") renderReport();
@@ -595,16 +604,18 @@ async function init() {
   if (health.mode === "demo") options.languages = options.languages.filter((item) => item.id === "en");
   const draft = load(localStorage, "setup") || {};
   const pick = (list, id, fallback) => (byId(list, id) ? id : fallback);
-  renderRoles(pick(options.roles, draft.role, options.roles[0].id));
-  renderChoices($("levels"), "level", options.levels, pick(options.levels, draft.level, "junior"));
-  renderFormats(pick(options.formats, draft.format, "mixed"));
+  renderRoles(pick(options.roles, draft.role, null));
+  renderGroupChoices(byId(options.roles, chosen("role"))?.group || "it", pick(options.levels, draft.level, "junior"), pick(options.formats, draft.format, "mixed"));
   for (const id of PROFILE_FIELDS) $(id).value = draft.profile?.[id] || "";
   for (const id of CUSTOM_FIELDS) $(id).value = draft.custom?.[id] || "";
   $("resume-field").hidden = !$("resume-text").value;
   showChoiceNotes();
-  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["language", options.languages]]) {
+  for (const [name, list] of [["role", options.roles], ["language", options.languages]]) {
     $(`set-${name}`).replaceChildren(...list.map((item) => new Option(item.name, item.id)));
   }
+  const placeholder = new Option("Choose a role", "");
+  placeholder.disabled = true;
+  $("set-role").prepend(placeholder);
   // Stored values may come from another version of the app.
   for (const [name, list] of [["length", options.lengths], ["language", options.languages], ["style", options.styles]]) {
     if (!byId(list, settings[name])) settings[name] = DEFAULTS[name];

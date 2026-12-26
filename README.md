@@ -7,9 +7,9 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 ## Features
 
 - **8 IT roles**: ML Engineer, Data Scientist, Data Analyst, Backend, Frontend, QA / Game Tester, DevOps, Product Manager
-- **6 other roles**: Sales, Marketing, Customer Support, Accountant, HR / Recruiter, Office Administrator
+- **6 other roles**: Sales, Marketing, Customer Support, Accounting, HR and Recruiting, Office Administration
 - **Your own role**: type any job title or paste a job posting, and Claude prepares the skills and questions (needs an API key)
-- **5 levels** from Intern to Lead, and 4 formats: technical, behavioral, mixed, system design
+- **5 levels** from Intern to Lead (Trainee to Head outside IT), and 4 formats: technical, behavioral, mixed, system design
 - **Resume upload** (PDF, DOCX, TXT, MD), so Alex asks about your real projects and checks the skills you claim
 - **A different interview every time**: a bank of 456 questions by role and level, varied ways of asking, and no repeats from your saved interviews
 - **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores

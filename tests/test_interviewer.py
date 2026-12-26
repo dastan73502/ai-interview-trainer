@@ -266,3 +266,10 @@ def test_own_role_must_be_a_job_with_enough_questions():
     thin, _ = claude_returning(role_draft(fundamentals=["One?"]))
     with pytest.raises(LLMError):
         thin.prepare_role(RoleRequest(title="Barista"))
+
+
+def test_level_names_fit_the_field():
+    for role, expected in (("backend_developer", "Level: Middle"), ("accountant", "Level: Specialist")):
+        interviewer, calls = claude_returning(draft())
+        interviewer.next_turn(Setup(role=role, level="middle"), [])
+        assert expected in calls[0]["messages"][0]["content"]

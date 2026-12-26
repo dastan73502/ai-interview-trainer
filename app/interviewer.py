@@ -15,6 +15,7 @@ from app.catalog import (
     PLANS,
     STYLES,
     format_labels,
+    level_name,
     stage_at,
     total_answers,
 )
@@ -213,14 +214,13 @@ def build_context(setup: Setup, transcript: list[Turn]) -> str:
     posting = f"<job_posting>{json.dumps(setup.custom.posting, ensure_ascii=False)}</job_posting>\n\n" if (
         setup.custom and setup.custom.posting
     ) else ""
-    level_name, level_note = LEVELS[setup.level]
     profile = "none provided" if setup.profile.is_empty() else json.dumps(
         setup.profile.model_dump(exclude_defaults=True), ensure_ascii=False
     )
     turns = [{"speaker": t.speaker, "kind": t.kind, "text": t.text} for t in transcript]
     return (
         f"Role: {role.name} ({role.blurb})\n"
-        f"Level: {level_name} ({level_note})\n"
+        f"Level: {level_name(setup.level, role.group)} ({LEVELS[setup.level][1]})\n"
         f"Format: {format_labels(setup.format, role.group)[0]}\n"
         f"Interview language: {LANGUAGES[setup.language]}\n"
         f"Interviewer style: {STYLES[setup.style][2]}\n"

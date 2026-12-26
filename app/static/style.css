@@ -29,7 +29,8 @@ header { background: var(--card); border-bottom: 1px solid var(--line); padding:
 main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; }
 .banner { background: var(--warn-soft); color: var(--warn-ink); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-.setup { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
+.setup, .setup-details { display: flex; flex-direction: column; gap: 24px; }
+.setup { padding: 24px; }
 
 .roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .role-group + .role-group { margin-top: 18px; }

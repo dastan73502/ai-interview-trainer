@@ -51,7 +51,9 @@
         <label class="field wide">Job posting (optional)<textarea id="custom-posting" rows="4" maxlength="6000" placeholder="Paste the text of a real job posting, and Alex will interview you for it"></textarea></label>
       </div>
     </fieldset>
-    <fieldset><legend><h2>Level</h2></legend><div class="chips" id="levels"></div><p class="muted" id="level-note"></p></fieldset>
+    <p class="muted" id="role-hint">Choose a role to see its levels and interview formats.</p>
+    <div class="setup-details" id="setup-details" hidden>
+    <fieldset id="level-field"><legend><h2>Level</h2></legend><div class="chips" id="levels"></div><p class="muted" id="level-note"></p></fieldset>
     <fieldset><legend><h2>Format</h2></legend><div class="chips" id="formats"></div><p class="muted" id="format-note"></p></fieldset>
     <section>
       <h2>About you (optional)</h2>
@@ -76,6 +78,7 @@
     </section>
     <div class="actions"><button class="primary" id="start">Start interview with Alex</button><p class="error" id="setup-error" role="alert"></p></div>
     <p class="muted"><span id="setup-summary"></span> <button type="button" class="link inline" id="change-settings">Change</button></p>
+    </div>
   </form>
 
   <section id="interview" hidden>
