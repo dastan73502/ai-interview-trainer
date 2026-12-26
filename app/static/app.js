@@ -377,17 +377,21 @@ function renderReport() {
   const list = (tag, items) => el(tag, "", ...items.map((item) => el("li", "", item)));
 
   const cards = [el("section", "card", el("h2", "", "Scorecard"), ...report.scorecard.map(scoreBar))];
+  cards.push(el("section", "card", el("h2", "", "Practice plan"), list("ol", report.practice_plan)));
+  const moments = [];
   if (report.key_moments.length) {
-    cards.push(el("section", "card", el("h2", "", "Key moments"), ...report.key_moments.map((moment) =>
+    moments.push(el("section", "card", el("h2", "", "Key moments"), ...report.key_moments.map((moment) =>
       el("div", `moment ${moment.kind}`, el("b", "", moment.kind === "strong" ? "Strong: " : "Concern: "), moment.summary,
         moment.quote ? el("blockquote", "", `“${moment.quote}”`) : null,
         moment.better_answer ? el("div", "", el("strong", "", "Stronger answer: "), moment.better_answer) : null))));
   }
   if (report.claimed_skills.length) {
-    cards.push(el("section", "card", el("h2", "", "Skills from your profile"), ...report.claimed_skills.map((item) =>
-      el("div", "skill", el("b", "", item.skill), el("span", `status ${item.status}`, STATUSES[item.status]), el("span", "muted", item.evidence)))));
+    const untested = report.claimed_skills.filter((item) => item.status === "not_tested").map((item) => item.skill);
+    cards.push(el("section", "card", el("h2", "", "Skills from your profile"),
+      ...report.claimed_skills.filter((item) => item.status !== "not_tested").map((item) =>
+        el("div", "skill", el("b", "", item.skill), el("span", `status ${item.status}`, STATUSES[item.status]), el("span", "muted", item.evidence))),
+      untested.length ? el("p", "muted untested", `Not covered this time: ${untested.join(", ")}.`) : null));
   }
-  cards.push(el("section", "card", el("h2", "", "Practice plan"), list("ol", report.practice_plan)));
 
   const chat = el("details", "card conversation", el("summary", "", "Full conversation"), el("div", "messages", ...messageList(transcript)));
 
@@ -397,7 +401,7 @@ function renderReport() {
     el("div", "card verdict",
       el("div", "", el("div", "muted", `Alex's verdict for ${role}`), el("h1", "", VERDICTS[report.verdict]), el("p", "", report.summary)),
       report.overall_score === null ? null : stat("Overall", `${report.overall_score}/10`), stat("Answers", String(answers))),
-    el("div", "report-grid", ...cards), chat, again);
+    el("div", "report-columns", el("div", "", ...cards), moments.length ? el("div", "", ...moments) : null), chat, again);
 }
 
 /* Settings */
