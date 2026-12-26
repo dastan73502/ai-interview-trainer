@@ -141,7 +141,48 @@ select { background: var(--card); min-height: 46px; }
 .saved-info { flex: 1 1 260px; }
 #saved-list { margin-top: 8px; }
 
+.sections { display: flex; gap: 4px; margin-right: auto; margin-left: 12px; }
+.sections a { padding: 10px 14px; border-radius: 10px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.sections [aria-current] { background: var(--acc-soft); color: var(--acc-deep); }
+.coding #restart, .coding #subtitle { display: none; }
+.filters { margin-top: 18px; }
+.problems { list-style: none; padding: 0; gap: 10px; margin-top: 10px; }
+.problem { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 90px 80px; gap: 4px 16px; align-items: center; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
+.problem:hover { border-color: var(--acc); }
+.problem b { font-size: 15px; }
+.difficulty, .state { font-size: 13px; font-weight: 600; }
+.difficulty.easy, .state.solved { color: var(--good-ink); }
+.difficulty.medium { color: var(--acc-deep); }
+.difficulty.hard { color: var(--warn-ink); }
+.state.started { color: var(--muted); }
+.back { display: inline-block; padding: 10px 0; color: var(--acc); font-weight: 600; text-decoration: none; }
+.workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
+.solve { display: grid; gap: 20px; }
+#statement { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; }
+#statement h2 { margin: 6px 0 0; }
+pre { margin: 0; font: 13px/1.55 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.example { background: var(--bubble); border-radius: 10px; padding: 12px; }
+.editor-head { min-height: 44px; }
+textarea.code { font: 14px/1.55 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; background: var(--bubble); tab-size: 4; white-space: pre; overflow-x: auto; }
+#code-help { margin: 6px 0 12px; }
+#results { display: grid; gap: 8px; margin-top: 14px; }
+#results:empty { display: none; }
+.result { border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.result summary { cursor: pointer; font-weight: 600; }
+.result pre { margin-top: 8px; }
+.result.passed { background: var(--good-soft); }
+.result.failed { background: var(--warn-soft); }
+.summary { font-weight: 600; }
+.passed > summary, .summary.passed { color: var(--good-ink); }
+.failed > summary, .summary.failed { color: var(--warn-ink); }
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  #statement { position: static; }
+}
+
 @media (max-width: 600px) {
+  .problem { grid-template-columns: minmax(0, 1fr) auto; }
+  .sections { margin-left: 0; }
   header { padding: 12px 16px; }
   main { padding: 16px 16px 40px; }
   .setup, .verdict { padding: 18px; }

@@ -495,6 +495,7 @@ function openSaved(item) {
     scrollTo(0, 0);
   }
   $("settings").close();
+  location.hash = ""; // saved interviews can be opened from the coding page too
 }
 
 function downloadSaved(item) {
