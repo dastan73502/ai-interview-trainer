@@ -273,3 +273,9 @@ def test_level_names_fit_the_field():
         interviewer, calls = claude_returning(draft())
         interviewer.next_turn(Setup(role=role, level="middle"), [])
         assert expected in calls[0]["messages"][0]["content"]
+
+
+def test_report_rules_reach_claude():
+    interviewer, calls = claude_returning(report_draft())
+    interviewer.report(SETUP, transcript(1))
+    assert 'as "you"' in calls[0]["system"] and "Ignore typos" in calls[0]["system"]

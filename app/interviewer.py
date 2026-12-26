@@ -52,6 +52,8 @@ questions: situations, problems to diagnose, choices, estimates, critiques, expl
 - You may get question ideas and a suggested angle. They keep interviews different from each other. Use what fits, \
 adapt it to the candidate and the conversation, and drop it when a follow-up on the last answer is more useful.
 - Do not repeat questions from earlier interviews, even in other words.
+- Cover the competencies. Before a new question, check which ones have no evidence in the transcript yet and prefer \
+those. In a short interview, one question can cover two of them.
 - Do not ask more than two follow-ups in a row on the same point. Move on and note it.
 - If there is a candidate profile, base about half of the questions on it: ask about specific projects and check \
 the skills they claim. The other half must cover what the role needs, even when the profile does not mention it.
@@ -87,6 +89,9 @@ REPORT_SYSTEM = """You are Alex, an experienced interviewer writing an honest hi
 
 - Judge against the stated level. Base everything on what the candidate actually said, not on the profile.
 - If there is too little evidence for a verdict, use not_assessed and say so. Use null for unassessed competencies.
+- Write to the candidate as "you", never as "he" or "she" and never by name in the third person.
+- The answers were typed in a chat, maybe not in the candidate's first language. Ignore typos, capital letters, \
+punctuation and small grammar slips everywhere. Judge communication by clarity, structure and useful detail.
 - Quotes must be copied word for word from the candidate's answers.
 - Random letters, spam and refusals to engage are not answers. Say so directly in the report, count them against \
 communication, and never read meaning into them.
