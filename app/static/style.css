@@ -32,6 +32,8 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; }
 .setup { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
 
 .roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.role-group + .role-group { margin-top: 18px; }
+.role-group h3 { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 fieldset { border: 0; margin: 0; padding: 0; }
 legend { padding: 0; }

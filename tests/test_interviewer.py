@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app import question_bank as bank
-from app.interviewer import ClaudeInterviewer, DemoInterviewer, LLMError, default_interviewer
+from app.interviewer import ClaudeInterviewer, DemoInterviewer, LLMError, RoleError, default_interviewer
 from app.models import (
     ClaimedSkill,
     CompetencyScore,
@@ -12,6 +12,8 @@ from app.models import (
     KeyMoment,
     Profile,
     ReportDraft,
+    RoleDraft,
+    RoleRequest,
     ScorecardItem,
     Setup,
     Turn,
@@ -225,3 +227,42 @@ def test_claude_gets_ideas_an_angle_and_the_questions_to_avoid():
 def test_demo_interviews_differ():
     first = {DemoInterviewer().next_turn(SETUP.model_copy(update={"seed": n}), []).message for n in range(12)}
     assert len(first) >= 6
+
+
+def role_draft(**kwargs):
+    values = {
+        "is_real_job": True,
+        "title": "Barista",
+        "is_it": False,
+        "competencies": ["Coffee", "Service", "communication", "Hygiene", "Speed"],
+        "fundamentals": [f"Fundamental {n}?" for n in range(10)] + ["Fundamental 1?"],
+        "deep_dive": [f"Situation {n}?" for n in range(10)],
+        "cases": ["a menu for a new cafe"],
+    }
+    return RoleDraft(**(values | kwargs))
+
+
+def test_own_role_is_prepared_and_used_in_the_interview():
+    preparer, calls = claude_returning(role_draft())
+    role = preparer.prepare_role(RoleRequest(posting="We need a barista for mornings", level="junior"))
+    assert role.title == "Barista" and role.group == "other"
+    assert role.competencies == ["Coffee", "Service", "Hygiene", "Speed", "Communication"]
+    assert len(role.fundamentals) == 10 and "Junior" in calls[0]["messages"][0]["content"]
+
+    for level in ("junior", "middle"):
+        for format_id in ("technical", "system_design"):
+            setup = Setup(role="custom", custom=role, level=level, format=format_id, length="long")
+            interviewer, calls = claude_returning(draft())
+            turn = interviewer.next_turn(setup, transcript(5))
+            prompt = calls[0]["messages"][0]["content"]
+            assert "Role: Barista" in prompt and "for mornings" in prompt and "System design" not in prompt
+            assert [c.name for c in turn.competencies] == role.competencies
+
+
+def test_own_role_must_be_a_job_with_enough_questions():
+    nonsense, _ = claude_returning(role_draft(is_real_job=False))
+    with pytest.raises(RoleError):
+        nonsense.prepare_role(RoleRequest(title="asdf"))
+    thin, _ = claude_returning(role_draft(fundamentals=["One?"]))
+    with pytest.raises(LLMError):
+        thin.prepare_role(RoleRequest(title="Barista"))

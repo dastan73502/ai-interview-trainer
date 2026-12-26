@@ -45,7 +45,12 @@
       <h1>Set up your interview</h1>
       <p class="muted">Alex adapts the questions, follow-ups and hiring bar to your choices.</p>
     </div>
-    <fieldset><legend><h2>Role</h2></legend><div class="roles" id="roles"></div></fieldset>
+    <fieldset><legend><h2>Role</h2></legend><div id="roles"></div>
+      <div class="fields" id="custom-fields" hidden>
+        <label class="field">Job title<input type="text" id="custom-title" maxlength="80" placeholder="Barista, nurse, architect"></label>
+        <label class="field wide">Job posting (optional)<textarea id="custom-posting" rows="4" maxlength="6000" placeholder="Paste the text of a real job posting, and Alex will interview you for it"></textarea></label>
+      </div>
+    </fieldset>
     <fieldset><legend><h2>Level</h2></legend><div class="chips" id="levels"></div><p class="muted" id="level-note"></p></fieldset>
     <fieldset><legend><h2>Format</h2></legend><div class="chips" id="formats"></div><p class="muted" id="format-note"></p></fieldset>
     <section>

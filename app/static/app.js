@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const PROFILE_FIELDS = ["skills", "education", "experience", "projects", "resume-text"];
+const CUSTOM_FIELDS = ["custom-title", "custom-posting"];
+const CUSTOM_ROLE = { id: "custom", name: "Your own role", blurb: "Type any job title or paste a job posting", group: "other" };
 const VERDICTS = {
   strong_hire: "Strong hire", hire: "Hire", lean_hire: "Lean hire",
   lean_no_hire: "Lean no hire", no_hire: "No hire", not_assessed: "Not assessed",
@@ -10,6 +12,7 @@ const TAGS = { follow_up: "Follow-up", harder: "Difficulty raised", redirect: "N
 let options = null;
 let session = null; // { id, setup, transcript, last, startedAt, elapsed, report, draft, unsaved }
 let busy = false;
+let customRole = null; // { key, role }: what Claude prepared for the job title and posting
 
 // Storage can be blocked, so the app must work without it.
 function load(store, key) {
@@ -30,12 +33,18 @@ function savedInterviews() {
   return Array.isArray(list) ? list.filter(isUsable) : [];
 }
 function isUsable(item) {
-  return Boolean(item?.last && Array.isArray(item.transcript) && byId(options.roles, item.setup?.role)
+  return Boolean(item?.last && Array.isArray(item.transcript) && item.setup && roleOf(item.setup)?.name
     && byId(options.levels, item.setup.level) && byId(options.formats, item.setup.format));
 }
+function roleOf(setup) {
+  if (setup.role !== CUSTOM_ROLE.id) return byId(options.roles, setup.role);
+  return setup.custom && { name: setup.custom.title, group: setup.custom.group };
+}
+const formatOf = (setup) => byId(options.formats, setup.format)[roleOf(setup).group];
+
 // Alex avoids what this person was already asked for the same role.
-function recentQuestions(role) {
-  return savedInterviews().filter((item) => item.setup.role === role)
+function recentQuestions(setup) {
+  return savedInterviews().filter((item) => roleOf(item.setup).name === roleOf(setup).name)
     .flatMap((item) => item.transcript.filter((turn) => turn.speaker === "interviewer" && ["question", "harder"].includes(turn.kind)))
     .map((turn) => turn.text.slice(0, 500)).slice(0, 20);
 }
@@ -46,7 +55,8 @@ function saveSession() {
   save(sessionStorage, "interview", session);
   if (!session || !settings.saveChats || session.unsaved || !answerCount(session)) return;
   // A finished interview no longer needs the resume or the earlier questions.
-  const copy = session.report ? { ...session, setup: { ...session.setup, profile: {}, recent_questions: [] } } : session;
+  const copy = session.report ? { ...session, setup: { ...session.setup, profile: {}, recent_questions: [],
+    custom: session.setup.custom && { ...session.setup.custom, posting: "" } } } : session;
   const others = savedInterviews().filter((item) => item.id !== session.id);
   const ok = save(localStorage, "interviews", [{ ...copy, savedAt: Date.now() }, ...others]);
   $("saved-status").textContent = ok ? "" : "The last interview could not be saved. Delete old ones to free space.";
@@ -107,14 +117,37 @@ function renderChoices(container, name, items, selected, withBlurb) {
 }
 const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
 
+function renderRoles(selected) {
+  const groups = [["it", "IT"], ["other", "Other jobs"]].map(([group, title]) => {
+    const grid = el("div", "roles");
+    renderChoices(grid, "role", options.roles.filter((role) => role.group === group), selected, true);
+    return el("div", "role-group", el("h3", "", title), grid);
+  });
+  $("roles").replaceChildren(...groups);
+}
+
+// Format names depend on whether the role is an IT one.
+function renderFormats(selected) {
+  const { group } = byId(options.roles, chosen("role"));
+  const formats = options.formats.map((item) => ({ id: item.id, name: item[group].name }));
+  renderChoices($("formats"), "format", formats, selected);
+  $("formats").dataset.group = group;
+  $("set-format").replaceChildren(...formats.map((item) => new Option(item.name, item.id)));
+  $("set-format").value = selected;
+}
+
 function showChoiceNotes() {
   $("level-note").textContent = byId(options.levels, chosen("level")).blurb;
-  $("format-note").textContent = byId(options.formats, chosen("format")).stages.join(", ");
+  const { group } = byId(options.roles, chosen("role"));
+  if ($("formats").dataset.group !== group) renderFormats(chosen("format")); // redrawing would drop keyboard focus
+  $("format-note").textContent = byId(options.formats, chosen("format"))[group].stages.join(", ");
+  $("custom-fields").hidden = chosen("role") !== CUSTOM_ROLE.id;
 }
 
 function saveDraft() {
   const profile = Object.fromEntries(PROFILE_FIELDS.map((id) => [id, $(id).value]));
-  save(localStorage, "setup", { role: chosen("role"), level: chosen("level"), format: chosen("format"), profile });
+  save(localStorage, "setup", { role: chosen("role"), level: chosen("level"), format: chosen("format"), profile,
+    custom: Object.fromEntries(CUSTOM_FIELDS.map((id) => [id, $(id).value])) });
 }
 
 function readSetup() {
@@ -122,12 +155,23 @@ function readSetup() {
   return {
     role: chosen("role"), level: chosen("level"), format: chosen("format"),
     length: settings.length, language: settings.language, style: settings.style,
-    seed: Math.floor(Math.random() * 2 ** 31), recent_questions: recentQuestions(chosen("role")),
+    seed: Math.floor(Math.random() * 2 ** 31), recent_questions: [],
     profile: {
       skills, education: $("education").value.trim(), experience: $("experience").value.trim(),
       projects: $("projects").value.trim(), resume_text: $("resume-text").value.trim(),
     },
   };
+}
+
+async function prepareCustomRole(level) {
+  const request = { title: $("custom-title").value.trim(), posting: $("custom-posting").value.trim(), level };
+  if (!request.title && !request.posting) {
+    $("custom-title").focus();
+    throw new Error("Enter a job title or paste a job posting.");
+  }
+  const key = JSON.stringify(request);
+  if (customRole?.key !== key) customRole = { key, role: await api("/api/role", request) };
+  return customRole.role;
 }
 
 async function uploadResume(file) {
@@ -177,6 +221,8 @@ $("setup").onsubmit = async (event) => {
   $("setup-error").textContent = "";
   try {
     const setup = readSetup();
+    if (setup.role === CUSTOM_ROLE.id) setup.custom = await prepareCustomRole(setup.level);
+    setup.recent_questions = recentQuestions(setup);
     const turn = await api("/api/interview/turn", { setup, transcript: [] });
     session = { id: `${Date.now()}-${Math.random()}`, setup, transcript: [], startedAt: Date.now(), report: null };
     addTurn(turn);
@@ -229,7 +275,7 @@ function messageList(transcript) {
 
 function renderInterview() {
   const { setup, transcript, last } = session;
-  $("stages").replaceChildren(...byId(options.formats, setup.format).stages.map((name, i, all) => {
+  $("stages").replaceChildren(...formatOf(setup).stages.map((name, i, all) => {
     const done = i < last.stage || (last.finished && last.stage === all.length - 1);
     const node = el("span", `stage ${done ? "done" : i === last.stage ? "now" : ""}`, (done ? "Done: " : "") + name);
     if (!done && i === last.stage) node.setAttribute("aria-current", "step");
@@ -397,7 +443,7 @@ function showTab(name) {
   }
 }
 
-const interviewTitle = (setup) => `${byId(options.levels, setup.level).name} ${byId(options.roles, setup.role).name}`;
+const interviewTitle = (setup) => `${byId(options.levels, setup.level).name} ${roleOf(setup).name}`;
 
 function interviewResult({ report }) {
   if (!report) return "In progress";
@@ -419,7 +465,7 @@ function renderSaved() {
       return node;
     };
     return el("div", "saved",
-      el("div", "saved-info", el("b", "", title), el("div", "muted", `${when}, ${byId(options.formats, item.setup.format).name}, ${count} ${count === 1 ? "answer" : "answers"}`),
+      el("div", "saved-info", el("b", "", title), el("div", "muted", `${when}, ${formatOf(item.setup).name}, ${count} ${count === 1 ? "answer" : "answers"}`),
         el("div", "status", interviewResult(item))),
       el("div", "saved-actions", button(item.report ? "Open" : "Continue", openSaved), button("Download", downloadSaved), button("Delete", deleteSaved)));
   }) : [el("p", "muted", "Nothing saved yet. An interview appears here after your first answer.")]));
@@ -533,7 +579,7 @@ function render() {
   for (const id of ["setup", "interview", "report"]) $(id).hidden = id !== screen;
   $("restart").hidden = screen === "setup";
   $("subtitle").textContent = session
-    ? `${byId(options.roles, session.setup.role).name}, ${byId(options.levels, session.setup.level).name}, with Alex`
+    ? `${roleOf(session.setup).name}, ${byId(options.levels, session.setup.level).name}, with Alex`
     : "Practice with Alex, your AI interviewer";
   if (screen === "interview") renderInterview();
   if (screen === "report") renderReport();
@@ -545,16 +591,18 @@ async function init() {
   $("start").disabled = true;
   const [loaded, health] = await Promise.all([api("/api/options"), api("/api/health")]);
   options = loaded;
+  if (health.mode !== "demo") options.roles.push(CUSTOM_ROLE);
   if (health.mode === "demo") options.languages = options.languages.filter((item) => item.id === "en");
   const draft = load(localStorage, "setup") || {};
   const pick = (list, id, fallback) => (byId(list, id) ? id : fallback);
-  renderChoices($("roles"), "role", options.roles, pick(options.roles, draft.role, options.roles[0].id), true);
+  renderRoles(pick(options.roles, draft.role, options.roles[0].id));
   renderChoices($("levels"), "level", options.levels, pick(options.levels, draft.level, "junior"));
-  renderChoices($("formats"), "format", options.formats, pick(options.formats, draft.format, "mixed"));
+  renderFormats(pick(options.formats, draft.format, "mixed"));
   for (const id of PROFILE_FIELDS) $(id).value = draft.profile?.[id] || "";
+  for (const id of CUSTOM_FIELDS) $(id).value = draft.custom?.[id] || "";
   $("resume-field").hidden = !$("resume-text").value;
   showChoiceNotes();
-  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["format", options.formats], ["language", options.languages]]) {
+  for (const [name, list] of [["role", options.roles], ["level", options.levels], ["language", options.languages]]) {
     $(`set-${name}`).replaceChildren(...list.map((item) => new Option(item.name, item.id)));
   }
   // Stored values may come from another version of the app.

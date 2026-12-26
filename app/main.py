@@ -9,9 +9,9 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.catalog import LANGUAGES, LENGTHS, LEVELS, PLANS, ROLES, STYLES, total_answers
-from app.interviewer import DemoInterviewer, Interviewer, LLMError, default_interviewer
-from app.models import HiringReport, InterviewerTurn, InterviewRequest, ResumeText
+from app.catalog import LANGUAGES, LENGTHS, LEVELS, PLANS, ROLES, STYLES, format_labels, total_answers
+from app.interviewer import DemoInterviewer, Interviewer, LLMError, RoleError, default_interviewer
+from app.models import CustomRole, HiringReport, InterviewerTurn, InterviewRequest, ResumeText, RoleRequest
 from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -31,6 +31,8 @@ CurrentInterviewer = Annotated[Interviewer, Depends(get_interviewer)]
 def _llm_call(fn, *args):
     try:
         return fn(*args)
+    except RoleError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except anthropic.AuthenticationError as exc:
@@ -56,11 +58,14 @@ def health(interviewer: CurrentInterviewer) -> dict:
 @app.get("/api/options")
 def options() -> dict:
     return {
-        "roles": [{"id": key, "name": role.name, "blurb": role.blurb} for key, role in ROLES.items()],
+        "roles": [
+            {"id": key, "name": role.name, "blurb": role.blurb, "group": role.group} for key, role in ROLES.items()
+        ],
         "levels": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb) in LEVELS.items()],
         "formats": [
-            {"id": key, "name": name, "stages": [stage for stage, _ in stages]}
-            for key, (name, stages) in PLANS.items()
+            {"id": key}
+            | {group: dict(zip(("name", "stages"), format_labels(key, group), strict=True)) for group in ("it", "other")}
+            for key in PLANS
         ],
         # Every format has the same number of answers, which a test checks.
         "lengths": [
@@ -77,6 +82,11 @@ def upload_resume(file: UploadFile) -> ResumeText:
         return extract_resume(file.filename or "", file.file.read(MAX_FILE_BYTES + 1))
     except ResumeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/role")
+def prepare_role(req: RoleRequest, interviewer: CurrentInterviewer) -> CustomRole:
+    return _llm_call(interviewer.prepare_role, req)
 
 
 @app.post("/api/interview/turn")

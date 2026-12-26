@@ -3,9 +3,9 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
-from app.catalog import ROLES
+from app.catalog import CUSTOM_ROLE, ROLES
 
 MAX_RESUME_CHARS = 20_000
 MAX_ANSWER_CHARS = 8_000
@@ -61,8 +61,46 @@ class Profile(BaseModel):
         return not any([self.skills, self.education, self.experience, self.projects, self.resume_text])
 
 
+class RoleRequest(BaseModel):
+    """A job that is not in the catalog, described by a title, a posting or both."""
+
+    title: ShortText = ""
+    posting: str = Field(default="", max_length=6_000)
+    level: Level = Level.middle
+
+    @model_validator(mode="after")
+    def something_is_given(self) -> "RoleRequest":
+        if not self.title and not self.posting.strip():
+            raise ValueError("Enter a job title or paste a job posting")
+        return self
+
+
+class RoleDraft(BaseModel):
+    """Shape the LLM must return for a role that is not in the catalog."""
+
+    is_real_job: bool = Field(description="False for random text, jokes and illegal work")
+    title: str = Field(description="Short job title in English, without the level")
+    is_it: bool = Field(description="True for software, data and other IT jobs")
+    competencies: list[str] = Field(description="4 skills to score, 1 to 3 words each, without Communication")
+    fundamentals: list[str] = Field(description="10 questions about core knowledge")
+    deep_dive: list[str] = Field(description="10 questions about realistic situations")
+    cases: list[str] = Field(description="3 larger tasks as noun phrases, such as 'a menu for a new cafe'")
+
+
+class CustomRole(BaseModel):
+    title: ShortText = Field(min_length=1)
+    group: Literal["it", "other"] = "other"
+    posting: str = Field(default="", max_length=6_000)
+    competencies: list[ShortText] = Field(min_length=3, max_length=6)
+    # A long interview needs four questions in one stage.
+    fundamentals: list[QuestionText] = Field(min_length=4, max_length=15)
+    deep_dive: list[QuestionText] = Field(min_length=4, max_length=15)
+    cases: list[QuestionText] = Field(min_length=1, max_length=5)
+
+
 class Setup(BaseModel):
     role: str
+    custom: CustomRole | None = None
     level: Level = Level.middle
     format: InterviewFormat = InterviewFormat.mixed
     length: InterviewLength = InterviewLength.standard
@@ -77,9 +115,15 @@ class Setup(BaseModel):
     @field_validator("role")
     @classmethod
     def role_must_exist(cls, value: str) -> str:
-        if value not in ROLES:
+        if value not in ROLES and value != CUSTOM_ROLE:
             raise ValueError("Unknown role")
         return value
+
+    @model_validator(mode="after")
+    def custom_role_needs_details(self) -> "Setup":
+        if self.role == CUSTOM_ROLE and self.custom is None:
+            raise ValueError("A custom role needs its details")
+        return self
 
 
 TurnKind = Literal["question", "follow_up", "harder", "redirect", "closing", "answer"]

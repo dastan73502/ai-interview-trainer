@@ -7,6 +7,7 @@ class Role(NamedTuple):
     name: str
     blurb: str
     competencies: list[str]
+    group: str = "it"  # "it" or "other"
 
 
 ROLES: dict[str, Role] = {
@@ -50,14 +51,51 @@ ROLES: dict[str, Role] = {
         "Product sense, metrics, prioritization",
         ["Product sense", "Metrics", "Prioritization", "Stakeholders", "Communication"],
     ),
+    "sales_manager": Role(
+        "Sales Manager",
+        "Customer needs, objections, negotiation",
+        ["Customer needs", "Objection handling", "Negotiation", "Planning", "Communication"],
+        "other",
+    ),
+    "marketing_specialist": Role(
+        "Marketing Specialist",
+        "Audience, campaigns, results",
+        ["Audience insight", "Campaign planning", "Analytics", "Creativity", "Communication"],
+        "other",
+    ),
+    "customer_support": Role(
+        "Customer Support",
+        "Empathy, problem solving, difficult customers",
+        ["Empathy", "Problem solving", "Handling conflict", "Prioritization", "Communication"],
+        "other",
+    ),
+    "accountant": Role(
+        "Accountant",
+        "Bookkeeping, reporting, controls",
+        ["Accounting basics", "Accuracy", "Reporting", "Ethics & controls", "Communication"],
+        "other",
+    ),
+    "hr_recruiter": Role(
+        "HR / Recruiter",
+        "Hiring, onboarding, people issues",
+        ["Hiring", "Fairness & confidentiality", "People issues", "Planning", "Communication"],
+        "other",
+    ),
+    "office_administrator": Role(
+        "Office Administrator",
+        "Organization, documents, suppliers",
+        ["Organization", "Accuracy", "Problem solving", "Service", "Communication"],
+        "other",
+    ),
 }
+CUSTOM_ROLE = "custom"
 
 LEVELS: dict[str, tuple[str, str]] = {
     "intern": ("Intern", "Basics and motivation, with hints"),
     "junior": ("Junior", "Core concepts and simple tasks"),
     "middle": ("Middle", "Depth, trade-offs and real cases"),
-    "senior": ("Senior", "System design, ownership, ambiguity"),
-    "lead": ("Lead", "Architecture, people and strategy"),
+    "senior": ("Senior", "Ownership, ambiguity, hard decisions"),
+    "lead": ("Lead", "Strategy, people and big decisions"),
 }
 
 LENGTHS: dict[str, str] = {"short": "Short", "standard": "Standard", "long": "Long"}
@@ -102,6 +140,23 @@ PLANS: dict[str, tuple[str, list[tuple[str, int]]]] = {
         [("Intro", 1), ("Requirements", 2), ("Architecture", 3), ("Trade-offs", 2), ("Wrap-up", 1)],
     ),
 }
+
+# Labels that would sound strange outside IT.
+OTHER_LABELS = {
+    "Technical": "Professional skills",
+    "System design": "Planning case",
+    "Requirements": "Needs",
+    "Architecture": "Plan",
+}
+
+
+def format_labels(format_id: str, group: str) -> tuple[str, list[str]]:
+    """The format name and its stage names, worded for the role's group."""
+    name, stages = PLANS[format_id]
+    labels = [name, *(stage for stage, _ in stages)]
+    if group == "other":
+        labels = [OTHER_LABELS.get(label, label) for label in labels]
+    return labels[0], labels[1:]
 
 
 def stage_counts(format_id: str, length: str = "standard") -> list[int]:

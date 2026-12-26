@@ -11,7 +11,9 @@ def test_pages_and_options(client):
     for name in ["app.js", "style.css", "logo.svg"]:
         assert client.get(f"/static/{name}").status_code == 200
     options = client.get("/api/options").json()
-    assert len(options["roles"]) == 8
+    assert [sum(r["group"] == g for r in options["roles"]) for g in ("it", "other")] == [8, 6]
+    design = options["formats"][-1]
+    assert design["it"]["name"] == "System design" and design["other"]["name"] == "Planning case"
     assert [level["name"] for level in options["levels"]] == ["Intern", "Junior", "Middle", "Senior", "Lead"]
     assert [(item["id"], item["answers"]) for item in options["lengths"]] == [("short", 5), ("standard", 9), ("long", 12)]
     assert [item["id"] for item in options["languages"]] == ["en", "ru", "pl", "kk"]
@@ -65,3 +67,11 @@ def test_llm_error_becomes_502(client):
 
     app.dependency_overrides[get_interviewer] = Broken
     assert client.post("/api/interview/turn", json={"setup": SETUP}).status_code == 502
+
+
+def test_own_role_needs_a_key_and_a_description(client):
+    response = client.post("/api/role", json={"title": "Barista"})
+    assert response.status_code == 422 and "API key" in response.json()["detail"]
+    assert client.post("/api/role", json={"title": " ", "posting": " "}).status_code == 422
+    setup = {"role": "custom"}
+    assert client.post("/api/interview/turn", json={"setup": setup, "transcript": []}).status_code == 422

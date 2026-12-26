@@ -17,7 +17,7 @@ def test_every_question_in_the_bank_is_unique():
     role_questions = list(chain(*(chain(*questions) for questions in bank.ROLE_QUESTIONS.values())))
     shared = list(chain(*(v for k, v in vars(bank).items() if k.endswith("_QUESTIONS") and isinstance(v, list))))
     everything = role_questions + shared
-    assert len(everything) == len(set(everything)) >= 280
+    assert len(everything) == len(set(everything)) >= 450
 
 
 @pytest.mark.parametrize("role", ROLES)
