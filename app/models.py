@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.catalog import CUSTOM_ROLE, ROLES
+from app.problems import PROBLEMS
 
 MAX_RESUME_CHARS = 20_000
 MAX_ANSWER_CHARS = 8_000
@@ -199,6 +200,41 @@ class ReportDraft(BaseModel):
 
 class HiringReport(ReportDraft):
     overall_score: float | None
+
+
+class CodeResults(BaseModel):
+    """Test results from the browser. Only the first failure is needed to talk about it."""
+
+    passed: int = Field(ge=0)
+    total: int = Field(ge=0)
+    first_failure: str = Field(default="", max_length=2_000)
+
+
+class CoachRequest(BaseModel):
+    problem_id: str
+    code: str = Field(max_length=10_000)
+    results: CodeResults | None = None
+    messages: list[Turn] = Field(min_length=1, max_length=40)
+    after_run: bool = False  # the tests just finished and Alex comments without being asked
+    language: Language = Language.en
+
+    @field_validator("problem_id")
+    @classmethod
+    def problem_must_exist(cls, value: str) -> str:
+        if value not in PROBLEMS:
+            raise ValueError("Unknown problem")
+        return value
+
+    @field_validator("messages")
+    @classmethod
+    def candidate_speaks_last(cls, turns: list[Turn]) -> list[Turn]:
+        if turns[-1].speaker != "candidate":
+            raise ValueError("The last message must come from the candidate")
+        return turns
+
+
+class CoachReply(BaseModel):
+    message: str = Field(description="What Alex says next, 1 to 4 sentences of plain text")
 
 
 class ResumeText(BaseModel):

@@ -16,6 +16,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
 - **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
+- **Coding practice**: 15 original Python problems with an editor and tests that run in your browser. After every run Alex says what went wrong, and gives hints when you ask, but never the solution
 - **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
 
@@ -48,6 +49,8 @@ Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http
 | POST | `/api/role` | Skills and questions for a job that is not in the list |
 | POST | `/api/interview/turn` | Next interviewer message, from the setup and transcript |
 | POST | `/api/interview/report` | Hiring report |
+| GET | `/api/coding/problems` | Problems with their tests |
+| POST | `/api/coding/coach` | Alex's comment on a test run, or the next hint |
 | GET | `/api/health` | Status and mode (`claude` or `demo`) |
 
 ```
@@ -56,6 +59,8 @@ app/
   question_bank.py  Questions by role, stage and difficulty
   planner.py        Picks a different set of questions for each interview
   models.py         Pydantic schemas, also used as structured-output schemas
+  problems.py       Coding problems, tests and demo hints
+  coach.py          Alex's rules for coding help
   resume.py         PDF, DOCX and text parsing
   nonsense.py       Keyboard-mashing check for demo mode
   interviewer.py    ClaudeInterviewer and DemoInterviewer behind one interface
@@ -65,6 +70,8 @@ tests/              pytest suite, no network needed
 ```
 
 The model writes the questions and judgments, and the code keeps the guarantees: it decides the stage and when the interview ends, limits scores to the role's competencies, computes the overall score, and removes any quote the candidate did not actually say.
+
+Solutions run in the browser with [Pyodide](https://pyodide.org), inside a web worker that is stopped after five seconds. The server never executes anyone's code. The first run downloads about 13 MB from the jsDelivr CDN. Only the tests decide that a problem is solved, and the server removes longer code from Alex's replies.
 
 ## Development
 

@@ -19,8 +19,11 @@ from app.catalog import (
     stage_at,
     total_answers,
 )
+from app.coach import COACH_SYSTEM, build_prompt, demo_reply, without_solution
 from app.models import (
     ClaimedSkill,
+    CoachReply,
+    CoachRequest,
     CompetencyScore,
     CustomRole,
     HiringReport,
@@ -119,6 +122,8 @@ class Interviewer(Protocol):
     def next_turn(self, setup: Setup, transcript: list[Turn]) -> InterviewerTurn: ...
 
     def report(self, setup: Setup, transcript: list[Turn]) -> HiringReport: ...
+
+    def coach(self, request: CoachRequest) -> CoachReply: ...
 
 
 def count_redirects(transcript: list[Turn]) -> int:
@@ -305,6 +310,13 @@ class ClaudeInterviewer:
         prompt = build_context(setup, transcript) + "Write the hiring report."
         return finalize_report(self._parse(REPORT_SYSTEM, prompt, ReportDraft, "medium"), setup, transcript)
 
+    def coach(self, request: CoachRequest) -> CoachReply:
+        reply = self._parse(COACH_SYSTEM, build_prompt(request), CoachReply, "low")
+        message = without_solution(reply.message, request.problem_id)
+        if not message:
+            raise LLMError("The model returned an empty message. Try again.")
+        return CoachReply(message=message)
+
 
 class DemoInterviewer:
     """Runs without an API key: fixed questions, simple follow-ups and no made-up scores."""
@@ -382,6 +394,9 @@ class DemoInterviewer:
             practice_plan=plan[:4] or ["Repeat the interview at the next level up and compare your answers."],
         )
         return finalize_report(draft, setup, transcript)
+
+    def coach(self, request: CoachRequest) -> CoachReply:
+        return CoachReply(message=demo_reply(request))
 
 
 def default_interviewer() -> Interviewer:

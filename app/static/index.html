@@ -17,6 +17,7 @@
     })();
   </script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/coding.js" defer></script>
 </head>
 <body>
 <svg hidden>
@@ -31,13 +32,17 @@
     <img src="/static/logo.svg" alt="">
     <div><div class="brand">Interview Trainer</div><div class="muted" id="subtitle">Practice with Alex, your AI interviewer</div></div>
   </div>
+  <nav class="sections" aria-label="Main">
+    <a href="#" id="nav-interview" aria-current="page">Interview</a>
+    <a href="#coding" id="nav-coding">Coding</a>
+  </nav>
   <div class="header-actions">
     <button class="ghost" id="restart" hidden>New interview</button>
     <button class="ghost icon-button" id="open-settings" aria-haspopup="dialog" aria-label="Settings" title="Settings" disabled><svg class="icon"><use href="#i-settings"/></svg></button>
   </div>
 </header>
 
-<main>
+<main id="view-interview">
   <p class="banner" id="demo-banner" hidden>Demo mode: fixed questions and no scoring. Set ANTHROPIC_API_KEY on the server to interview with the real AI.</p>
 
   <form class="card setup" id="setup">
@@ -102,6 +107,41 @@
   </section>
 
   <section id="report" hidden></section>
+</main>
+
+<main id="view-coding" hidden>
+  <section id="problem-list">
+    <h1>Coding practice</h1>
+    <p class="muted">Solve problems in Python. Your code runs in this browser. After every run Alex tells you what went wrong, without giving the answer away.</p>
+    <div class="chips filters" id="difficulties"></div>
+    <p class="error" id="problems-error" role="alert"></p>
+    <ul class="problems" id="problems"></ul>
+  </section>
+
+  <section id="workspace" hidden>
+    <a class="back" href="#coding">All problems</a>
+    <div class="workspace">
+      <article class="card" id="statement"></article>
+      <div class="solve">
+        <div class="card">
+          <div class="actions editor-head"><label for="code"><b>Your solution</b> <span class="muted">Python</span></label><button type="button" class="link push" id="reset-code">Start over</button></div>
+          <textarea id="code" class="code" rows="14" maxlength="10000" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="code-help"></textarea>
+          <p class="muted" id="code-help">Tab indents, Esc and then Tab leaves the editor. Ctrl+Enter runs the tests.</p>
+          <div class="actions"><button type="button" class="primary" id="run">Run tests</button><span class="muted" id="run-status" role="status"></span></div>
+          <div id="results"></div>
+        </div>
+        <div class="card chat">
+          <h2>Talk it through with Alex</h2>
+          <div class="messages" id="coach-messages" aria-live="polite"></div>
+          <p class="error" id="coach-error" role="alert"></p>
+          <form class="compose" id="coach-form">
+            <label class="field">Your message<textarea id="coach-text" rows="2" maxlength="2000" placeholder="Explain your idea or ask a question"></textarea></label>
+            <div class="actions"><button class="primary" id="coach-send">Send</button><button type="button" class="ghost" id="coach-hint">Give me a hint</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <dialog id="settings" aria-labelledby="settings-title">

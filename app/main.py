@@ -21,7 +21,17 @@ from app.catalog import (
     total_answers,
 )
 from app.interviewer import DemoInterviewer, Interviewer, LLMError, RoleError, default_interviewer
-from app.models import CustomRole, HiringReport, InterviewerTurn, InterviewRequest, ResumeText, RoleRequest
+from app.models import (
+    CoachReply,
+    CoachRequest,
+    CustomRole,
+    HiringReport,
+    InterviewerTurn,
+    InterviewRequest,
+    ResumeText,
+    RoleRequest,
+)
+from app.problems import PROBLEMS
 from app.resume import MAX_FILE_BYTES, ResumeError, extract_resume
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -114,3 +124,27 @@ def report(req: InterviewRequest, interviewer: CurrentInterviewer) -> HiringRepo
     if len(req.transcript) < 2:
         raise HTTPException(status_code=422, detail="Answer at least one question to get a report.")
     return _llm_call(interviewer.report, req.setup, req.transcript)
+
+
+@app.get("/api/coding/problems")
+def coding_problems() -> list[dict]:
+    """Everything the page needs to run a problem in the browser. Hints stay on the server."""
+    return [
+        {
+            "id": key,
+            "title": problem.title,
+            "difficulty": problem.difficulty,
+            "topic": problem.topic,
+            "statement": problem.statement,
+            "function": problem.function,
+            "starter": f"{problem.signature}\n    # Write your solution here\n    pass\n",
+            "examples": problem.examples,
+            "tests": [{"args": args, "expected": expected} for args, expected in problem.tests],
+        }
+        for key, problem in PROBLEMS.items()
+    ]
+
+
+@app.post("/api/coding/coach")
+def coach(req: CoachRequest, interviewer: CurrentInterviewer) -> CoachReply:
+    return _llm_call(interviewer.coach, req)
