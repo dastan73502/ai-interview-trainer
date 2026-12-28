@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const PROFILE_FIELDS = ["skills", "education", "experience", "projects", "resume-text"];
 const CUSTOM_FIELDS = ["custom-title", "custom-posting"];
-const CUSTOM_ROLE = { id: "custom", name: "Your own role", blurb: "Type any job title or paste a job posting", group: "other" };
+const CUSTOM_ROLE = { id: "custom", coding: false, name: "Your own role", blurb: "Type any job title or paste a job posting", group: "other" };
 const VERDICTS = {
   strong_hire: "Strong hire", hire: "Hire", lean_hire: "Lean hire",
   lean_no_hire: "Lean no hire", no_hire: "No hire", not_assessed: "Not assessed",
@@ -24,6 +24,7 @@ function save(store, key, value) {
 const DEFAULTS = {
   length: "standard", language: "en", style: "neutral", textSize: "normal",
   saveChats: true, showNotes: true, showTimer: true, enterSends: false, readAloud: false,
+  callVoice: "", callPause: "normal", callCamera: true,
 };
 const settings = { ...DEFAULTS, ...load(localStorage, "settings") };
 
@@ -48,6 +49,8 @@ function recentQuestions(setup) {
     .flatMap((item) => item.transcript.filter((turn) => turn.speaker === "interviewer" && ["question", "harder"].includes(turn.kind)))
     .map((turn) => turn.text.slice(0, 500)).slice(0, 20);
 }
+const recentProblems = () => savedInterviews().flatMap((item) => item.transcript.map((turn) => turn.coding?.problem_id)).filter(Boolean).slice(0, 60);
+const isCall = (item) => item.setup.mode === "call";
 const answerCount = (item) => item.transcript.filter((turn) => turn.speaker === "candidate").length;
 
 function saveSession() {
@@ -71,11 +74,11 @@ function el(tag, className, ...children) {
   return node;
 }
 
-async function api(path, body) {
+async function api(path, body, signal) {
   const init = body instanceof FormData ? { method: "POST", body }
     : body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
   let res;
-  try { res = await fetch(path, init); } catch { throw new Error("Could not reach the server. Check that it is running."); }
+  try { res = await fetch(path, { ...init, signal }); } catch { throw new Error("Could not reach the server. Check that it is running."); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Something went wrong (${res.status}).`);
   return data;
@@ -148,11 +151,22 @@ function showChoiceNotes() {
   $("level-note").textContent = byId(options.levels, chosen("level")).blurb;
   $("format-note").textContent = byId(options.formats, chosen("format"))[group].stages.join(", ");
   $("custom-fields").hidden = chosen("role") !== CUSTOM_ROLE.id;
+  const call = chosen("mode") === "call";
+  const canCode = Boolean(role?.coding && byId(options.formats, chosen("format")).coding);
+  $("mode-note").textContent = byId(MODES, chosen("mode")).blurb;
+  $("coding-choice").hidden = !call || !canCode;
+  $("start").textContent = startLabel();
 }
+
+const MODES = [
+  { id: "call", name: "Video call", blurb: "Talk to Alex out loud, with your camera if you like. Works best in Chrome with headphones." },
+  { id: "chat", name: "Text chat", blurb: "Type your answers and see Alex's live notes." },
+];
+const startLabel = () => (chosen("mode") === "call" ? "Go to the call" : "Start interview with Alex");
 
 function saveDraft() {
   const profile = Object.fromEntries(PROFILE_FIELDS.map((id) => [id, $(id).value]));
-  save(localStorage, "setup", { role: chosen("role"), level: chosen("level"), format: chosen("format"), profile,
+  save(localStorage, "setup", { role: chosen("role"), level: chosen("level"), format: chosen("format"), mode: chosen("mode"), coding: $("with-coding").checked, profile,
     custom: Object.fromEntries(CUSTOM_FIELDS.map((id) => [id, $(id).value])) });
 }
 
@@ -161,7 +175,8 @@ function readSetup() {
   return {
     role: chosen("role"), level: chosen("level"), format: chosen("format"),
     length: settings.length, language: settings.language, style: settings.style,
-    seed: Math.floor(Math.random() * 2 ** 31), recent_questions: [],
+    mode: chosen("mode"), coding: chosen("mode") === "call" && $("with-coding").checked && !$("coding-choice").hidden,
+    seed: Math.floor(Math.random() * 2 ** 31), recent_questions: [], recent_problems: recentProblems(),
     profile: {
       skills, education: $("education").value.trim(), experience: $("experience").value.trim(),
       projects: $("projects").value.trim(), resume_text: $("resume-text").value.trim(),
@@ -236,9 +251,9 @@ $("setup").onsubmit = async (event) => {
     addTurn(turn);
   } catch (error) { $("setup-error").textContent = error.message; }
   busy = false;
-  if (session) { render(); $("answer").focus(); }
+  if (session) { render(); $(isCall(session) ? "call-join" : "answer").focus(); }
   $("start").disabled = false;
-  $("start").textContent = "Start interview with Alex";
+  $("start").textContent = startLabel();
 };
 
 /* Interview */
@@ -246,7 +261,7 @@ function addTurn(turn) {
   session.transcript.push({ speaker: "interviewer", text: turn.message, kind: turn.kind });
   session.last = turn;
   saveSession();
-  speak(turn.message);
+  if (!isCall(session)) speak(turn.message);
 }
 
 function voiceFor(language) {
@@ -273,11 +288,16 @@ function scoreBar({ name, score, comment }) {
     el("div", "track", fill), comment ? el("div", "muted", comment) : null);
 }
 
+function codingDetails({ code, talk }) {
+  return el("details", "coding-details", el("summary", "", "Code and conversation"), el("pre", "example", code),
+    ...(talk || []).map((line) => el("p", "", el("b", "", line.speaker === "candidate" ? "You: " : "Alex: "), line.text)));
+}
+
 function messageList(transcript) {
   return transcript.map((turn) => {
     const you = turn.speaker === "candidate";
     return el("div", `message ${you ? "you" : ""}`, el("small", "", you ? "You" : "Alex"),
-      el("div", "bubble", turn.text), TAGS[turn.kind] ? el("div", "tag", TAGS[turn.kind]) : null);
+      el("div", "bubble", turn.text), turn.coding ? codingDetails(turn.coding) : null, TAGS[turn.kind] ? el("div", "tag", TAGS[turn.kind]) : null);
   });
 }
 
@@ -378,6 +398,10 @@ function renderReport() {
 
   const cards = [el("section", "card", el("h2", "", "Scorecard"), ...report.scorecard.map(scoreBar))];
   cards.push(el("section", "card", el("h2", "", "Practice plan"), list("ol", report.practice_plan)));
+  for (const { text, coding } of transcript.filter((turn) => turn.coding)) {
+    const runs = `${coding.runs} ${coding.runs === 1 ? "test run" : "test runs"}`;
+    cards.push(el("section", "card", el("h2", "", "Coding task"), el("p", "", text.replace(/^I am done with the task /, "").replaceAll('"', "")), el("p", "muted", runs), codingDetails(coding)));
+  }
   const moments = [];
   if (report.key_moments.length) {
     moments.push(el("section", "card", el("h2", "", "Key moments"), ...report.key_moments.map((moment) =>
@@ -415,6 +439,7 @@ function applySettings() {
   for (const input of document.querySelectorAll("[data-setting]")) input.checked = settings[input.dataset.setting];
   document.documentElement.dataset.size = settings.textSize;
   $("timer").hidden = !settings.showTimer;
+  $("call-timer").hidden = !settings.showTimer;
   if (!settings.readAloud) window.speechSynthesis?.cancel();
   $("notes-body").hidden = !settings.showNotes;
   $("toggle-notes").textContent = settings.showNotes ? "Hide" : "Show";
@@ -478,7 +503,7 @@ function renderSaved() {
       return node;
     };
     return el("div", "saved",
-      el("div", "saved-info", el("b", "", title), el("div", "muted", `${when}, ${formatOf(item.setup).name}, ${count} ${count === 1 ? "answer" : "answers"}`),
+      el("div", "saved-info", el("b", "", title), el("div", "muted", `${when}, ${formatOf(item.setup).name}, ${count} ${count === 1 ? "answer" : "answers"}${isCall(item) ? ", call" : ""}`),
         el("div", "status", interviewResult(item))),
       el("div", "saved-actions", button(item.report ? "Open" : "Continue", openSaved), button("Download", downloadSaved), button("Delete", deleteSaved)));
   }) : [el("p", "muted", "Nothing saved yet. An interview appears here after your first answer.")]));
@@ -501,7 +526,10 @@ function openSaved(item) {
 function downloadSaved(item) {
   const { report, transcript, setup } = item;
   const lines = [`${interviewTitle(setup)} interview`, `${new Date(item.savedAt).toLocaleString("en-GB")}, ${interviewResult(item)}`, ""];
-  for (const turn of transcript) lines.push(`${turn.speaker === "candidate" ? "You" : "Alex"}: ${turn.text}`, "");
+  for (const turn of transcript) {
+    lines.push(`${turn.speaker === "candidate" ? "You" : "Alex"}: ${turn.text}`, "");
+    if (turn.coding) lines.push(turn.coding.code, "");
+  }
   if (report) {
     lines.push("REPORT", report.summary, "");
     for (const { name, score, comment } of report.scorecard) lines.push(`${name}: ${score === null ? "not scored" : `${score}/10`}. ${comment}`);
@@ -573,6 +601,7 @@ function leaveInterview() {
     saveSession();
     if (!isSaved() && !confirm("Leave this interview? It is not saved, so your answers will be lost.")) return false;
   }
+  hangUp();
   window.speechSynthesis?.cancel();
   $("turn-error").textContent = "";
   $("retry").hidden = true;
@@ -589,14 +618,15 @@ function restart() {
 $("restart").onclick = restart;
 
 function render() {
-  const screen = !session ? "setup" : session.report ? "report" : "interview";
-  for (const id of ["setup", "interview", "report"]) $(id).hidden = id !== screen;
+  const screen = !session ? "setup" : session.report ? "report" : isCall(session) ? "call" : "interview";
+  for (const id of ["setup", "interview", "call", "report"]) $(id).hidden = id !== screen;
   $("restart").hidden = screen === "setup";
   $("subtitle").textContent = session
     ? `${roleOf(session.setup).name}, ${levelOf(session.setup)}, with Alex`
     : "Practice with Alex, your AI interviewer";
   if (screen === "interview") renderInterview();
   if (screen === "report") renderReport();
+  if (screen === "call") openLobby(); else if (live || stream) hangUp();
 }
 
 async function init() {
@@ -611,6 +641,8 @@ async function init() {
   const pick = (list, id, fallback) => (byId(list, id) ? id : fallback);
   renderRoles(pick(options.roles, draft.role, null));
   renderGroupChoices(byId(options.roles, chosen("role"))?.group || "it", pick(options.levels, draft.level, "junior"), pick(options.formats, draft.format, "mixed"));
+  renderChoices($("modes"), "mode", MODES, pick(MODES, draft.mode, canListen ? "call" : "chat"));
+  $("with-coding").checked = draft.coding !== false;
   for (const id of PROFILE_FIELDS) $(id).value = draft.profile?.[id] || "";
   for (const id of CUSTOM_FIELDS) $(id).value = draft.custom?.[id] || "";
   $("resume-field").hidden = !$("resume-text").value;

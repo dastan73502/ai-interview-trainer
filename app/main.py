@@ -10,12 +10,14 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.catalog import (
+    CODING_FORMATS,
     LANGUAGES,
     LENGTHS,
     LEVELS,
     PLANS,
     ROLES,
     STYLES,
+    can_code,
     format_labels,
     level_name,
     total_answers,
@@ -79,14 +81,15 @@ def health(interviewer: CurrentInterviewer) -> dict:
 def options() -> dict:
     return {
         "roles": [
-            {"id": key, "name": role.name, "blurb": role.blurb, "group": role.group} for key, role in ROLES.items()
+            {"id": key, "name": role.name, "blurb": role.blurb, "group": role.group, "coding": can_code(key, role.group)}
+            for key, role in ROLES.items()
         ],
         "levels": [
             {"id": key, "blurb": blurb} | {group: {"name": level_name(key, group)} for group in ("it", "other")}
             for key, (_, blurb) in LEVELS.items()
         ],
         "formats": [
-            {"id": key}
+            {"id": key, "coding": key in CODING_FORMATS}
             | {group: dict(zip(("name", "stages"), format_labels(key, group), strict=True)) for group in ("it", "other")}
             for key in PLANS
         ],
