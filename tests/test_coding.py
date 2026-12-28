@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 import solutions
 
-from app.coach import without_solution
+from app.coach import RUN_TASK, without_solution
 from app.interviewer import ClaudeInterviewer
 from app.models import CoachRequest
 from app.problems import PROBLEMS
@@ -45,6 +45,16 @@ def test_demo_talks_about_complexity_only_when_every_test_passed(client):
     assert "All tests pass" not in client.post("/api/coding/coach", json=body).json()["message"]
 
 
+def test_demo_comment_after_a_run_names_the_failure_and_uses_no_hint(client):
+    ran = {"speaker": "candidate", "text": "I ran the tests: 1 of 7 passed.", "kind": "answer"}
+    results = {"passed": 1, "total": 7, "first_failure": "expected 3, got 5"}
+    body = {"problem_id": "win-streak", "code": "x", "messages": [ran], "results": results, "after_run": True}
+    comment = client.post("/api/coding/coach", json=body).json()["message"]
+    assert "expected 3, got 5" in comment
+    body |= {"after_run": False, "messages": [ran, {"speaker": "interviewer", "text": comment}, ASK]}
+    assert client.post("/api/coding/coach", json=body).json()["message"] == PROBLEMS["win-streak"].hints[0]
+
+
 @pytest.mark.parametrize("change", [{"problem_id": "nope"}, {"messages": []}, {"code": "x" * 10_001}])
 def test_bad_coach_requests_are_rejected(client, change):
     body = {"problem_id": "win-streak", "code": "", "messages": [ASK]} | change
@@ -77,3 +87,6 @@ def test_claude_coach_sees_code_results_and_language():
     prompt = calls[0]["messages"][0]["content"]
     for expected in ("best = 0", "expected 3, got 0", "Russian", "Longest win streak"):
         assert expected in prompt
+    assert RUN_TASK not in prompt
+    coach.coach(request.model_copy(update={"after_run": True}))
+    assert RUN_TASK in calls[1]["messages"][0]["content"]

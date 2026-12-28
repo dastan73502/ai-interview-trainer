@@ -170,6 +170,8 @@ textarea.code { font: 14px/1.55 ui-monospace, "Cascadia Code", Consolas, Menlo, 
 .result { border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .result summary { cursor: pointer; font-weight: 600; }
 .result pre { margin-top: 8px; }
+.run-comment { padding: 12px; background: var(--bubble); border-radius: 10px; font-size: 15px; }
+.run-comment p { margin: 4px 0 0; white-space: pre-wrap; }
 .result.passed { background: var(--good-soft); }
 .result.failed { background: var(--warn-soft); }
 .summary { font-weight: 600; }

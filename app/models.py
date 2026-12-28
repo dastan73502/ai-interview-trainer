@@ -215,6 +215,7 @@ class CoachRequest(BaseModel):
     code: str = Field(max_length=10_000)
     results: CodeResults | None = None
     messages: list[Turn] = Field(min_length=1, max_length=40)
+    after_run: bool = False  # the tests just finished and Alex comments without being asked
     language: Language = Language.en
 
     @field_validator("problem_id")

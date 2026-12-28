@@ -7,6 +7,7 @@ let problems = null;
 let problem = null; // the open one
 let running = false;
 let coaching = false;
+let lastReply = Promise.resolve(); // settles when Alex has finished the current reply
 let worker = null; // a Promise of a ready worker
 const work = load(localStorage, "coding") || {}; // id -> { code, solved, messages, results }
 
@@ -78,11 +79,14 @@ function renderWorkspace() {
 function renderResults() {
   const { results } = workFor(problem.id);
   if (!results) { $("results").replaceChildren(); return; }
-  if (results.error) { $("results").replaceChildren(el("pre", "result failed", results.error)); return; }
+  const comment = results.comment || (results.waiting ? "Alex is looking at the result..." : "");
+  const note = comment ? [el("div", "run-comment", el("b", "", "Alex"), el("p", results.comment ? "" : "muted", comment))] : [];
+  if (results.error) { $("results").replaceChildren(el("pre", "result failed", results.error), ...note); return; }
   const passed = results.tests.filter((test) => test.passed).length;
   const all = passed === results.tests.length;
   $("results").replaceChildren(
     el("p", all ? "summary passed" : "summary failed", all ? `All ${passed} tests passed. Solved!` : `${passed} of ${results.tests.length} tests passed`),
+    ...note,
     ...results.tests.map((test, i) => {
       const lines = [test.call, `expected: ${test.expected}`, `got:      ${test.got}`];
       if (test.printed) lines.push(`printed:\n${test.printed}`);
@@ -143,6 +147,7 @@ async function runTests() {
   const target = problem;
   const code = $("code").value;
   let failure = "";
+  let finished = null;
   try {
     $("run-status").textContent = "Loading Python. The first time takes a few seconds...";
     const ready = await startWorker();
@@ -151,7 +156,10 @@ async function runTests() {
     const item = workFor(target.id);
     // The code may have been edited while the tests were running.
     if (item.code === code) {
-      item.results = output.error ? { error: output.error } : { tests: output.results };
+      const before = item.results;
+      item.results = finished = output.error ? { error: output.error } : { tests: output.results };
+      // The same code with the same outcome does not need a second comment.
+      if (before?.comment && JSON.stringify(resultsForCoach({ results: before })) === JSON.stringify(resultsForCoach(item))) finished.comment = before.comment;
       if (output.results?.every((test) => test.passed)) item.solved = true;
       saveWork();
     } else failure = "You changed the code during the run. Run the tests again.";
@@ -159,7 +167,9 @@ async function runTests() {
   running = false;
   $("run").disabled = false;
   $("run-status").textContent = failure;
-  if (problem === target) renderResults();
+  if (problem !== target) return;
+  renderResults();
+  if (finished && !finished.comment) commentOnRun(target, finished);
 }
 $("run").onclick = runTests;
 
@@ -205,7 +215,7 @@ function renderCoach() {
   const { messages } = workFor(problem.id);
   const intro = { speaker: "interviewer", text: "Read the problem first. How would you solve it, before you write any code?" };
   $("coach-messages").replaceChildren(...messageList([intro, ...messages]), ...(coaching ? [el("p", "muted", "Alex is thinking...")] : []));
-  for (const id of ["coach-send", "coach-hint", "coach-review", "reset-code"]) $(id).disabled = coaching;
+  for (const id of ["coach-send", "coach-hint", "reset-code"]) $(id).disabled = coaching;
 }
 
 function resultsForCoach({ results }) {
@@ -218,8 +228,30 @@ function resultsForCoach({ results }) {
   };
 }
 
-async function askAlex(text, fromBox) {
-  if (coaching) return;
+// After every run Alex says what went wrong. The comment is shown next to the results and in the conversation.
+async function commentOnRun(target, results) {
+  const item = workFor(target.id);
+  const isCurrent = () => problem === target && item.results === results;
+  if (coaching) await lastReply;
+  if (!isCurrent() || coaching) return;
+  const { passed, total } = resultsForCoach(item);
+  // Not saved: after a reload nothing is on its way any more.
+  Object.defineProperty(results, "waiting", { value: true, configurable: true, enumerable: false });
+  renderResults();
+  const text = results.error ? "I ran the tests and my code stopped with an error." : `I ran the tests: ${passed} of ${total} passed.`;
+  const reply = await askAlex(text, false, true);
+  delete results.waiting;
+  if (reply) { results.comment = reply; saveWork(); }
+  if (isCurrent()) renderResults();
+}
+
+function askAlex(...args) {
+  if (coaching) return Promise.resolve();
+  lastReply = sendToAlex(...args);
+  return lastReply;
+}
+
+async function sendToAlex(text, fromBox, afterRun = false) {
   if (!text) { $("coach-error").textContent = "Write a message first."; $("coach-text").focus(); return; }
   const target = problem;
   const item = workFor(target.id);
@@ -230,22 +262,25 @@ async function askAlex(text, fromBox) {
   if (fromBox) $("coach-text").value = "";
   renderCoach();
   let failure = "";
+  let answer = "";
   try {
     const reply = await api("/api/coding/coach", {
       problem_id: target.id, code: item.code, results: resultsForCoach(item),
-      messages: item.messages.slice(-30), language: settings.language,
+      messages: item.messages.slice(-30), language: settings.language, after_run: afterRun,
     });
     item.messages.push({ speaker: "interviewer", text: reply.message, kind: "question" });
+    answer = reply.message;
     saveWork();
   } catch (error) {
     item.messages.splice(item.messages.indexOf(message), 1);
     failure = error.message;
   }
   coaching = false;
-  if (!problem) return;
+  if (!problem) return answer;
   renderCoach();
-  if (problem !== target || !failure) return;
+  if (problem !== target || !failure) return answer;
   $("coach-error").textContent = failure;
+  if (afterRun) $("run-status").textContent = "Alex could not comment on this run. Run the tests again to retry.";
   if (fromBox && !$("coach-text").value) $("coach-text").value = text;
 }
 $("coach-form").onsubmit = (event) => { event.preventDefault(); askAlex($("coach-text").value.trim(), true); };
@@ -254,6 +289,5 @@ $("coach-text").onkeydown = (event) => {
   if (event.ctrlKey || event.metaKey || settings.enterSends) { event.preventDefault(); askAlex($("coach-text").value.trim(), true); }
 };
 $("coach-hint").onclick = () => askAlex("Give me a hint, please.");
-$("coach-review").onclick = () => askAlex("Please review my code.");
 
 route();

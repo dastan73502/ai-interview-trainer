@@ -16,7 +16,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
 - **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
-- **Coding practice**: 15 original Python problems with an editor and tests that run in your browser. Alex gives hints and asks about your approach, but never the solution
+- **Coding practice**: 15 original Python problems with an editor and tests that run in your browser. After every run Alex says what went wrong, and gives hints when you ask, but never the solution
 - **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
 
@@ -50,7 +50,7 @@ Put your Anthropic API key in `.env`, or leave it empty for demo mode. Open http
 | POST | `/api/interview/turn` | Next interviewer message, from the setup and transcript |
 | POST | `/api/interview/report` | Hiring report |
 | GET | `/api/coding/problems` | Problems with their tests |
-| POST | `/api/coding/coach` | Alex's next hint or question about your code |
+| POST | `/api/coding/coach` | Alex's comment on a test run, or the next hint |
 | GET | `/api/health` | Status and mode (`claude` or `demo`) |
 
 ```
