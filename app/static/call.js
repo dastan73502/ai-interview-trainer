@@ -412,10 +412,7 @@ async function continueCall() {
 }
 
 function showProgress() {
-  const total = byId(options.lengths, session.setup.length).answers;
-  const redirects = session.transcript.filter((turn) => turn.kind === "redirect").length;
-  const number = Math.min(total, answerCount(session) - redirects + 1);
-  $("call-question").textContent = session.last.finished ? "Wrapping up" : session.last.problem_id ? "Coding task" : `Question ${number} of ${total}`;
+  $("call-question").textContent = session.last.finished ? "Wrapping up" : session.last.problem_id ? "Coding task" : formatOf(session.setup).stages[session.last.stage];
 }
 
 /* The coding task */
@@ -571,8 +568,8 @@ function openLobby() {
   const started = answerCount(session) > 0 || Boolean(session.coding);
   $("call-title").textContent = started ? "Your call is waiting" : "Ready to join?";
   $("call-join").textContent = started ? "Join again" : "Join call";
-  const count = byId(options.lengths, setup.length).answers;
-  $("call-about").textContent = `${interviewTitle(setup)}. ${count} questions${setup.coding ? ", one of them a coding task" : ""}, in ${byId(options.languages, setup.language).name}.`;
+  const length = byId(options.lengths, setup.length).name;
+  $("call-about").textContent = `${interviewTitle(setup)}. ${length} interview${setup.coding ? " with a coding task" : ""}, in ${byId(options.languages, setup.language).name}.`;
   $("call-pause").value = settings.callPause;
   showVoices();
   showCamera();
