@@ -112,7 +112,7 @@ function renderChoices(container, name, items, selected, withBlurb) {
   container.replaceChildren(...items.map((item) => {
     const input = el("input");
     Object.assign(input, { type: "radio", name, value: item.id, checked: item.id === selected });
-    return el("label", "option", input, withBlurb ? el("span", "", el("b", "", item.name), item.blurb) : el("span", "", item.icon ? icon(item.icon) : null, item.name));
+    return el("label", "option", input, withBlurb ? el("span", "", el("b", "", item.name), item.blurb) : el("span", "", item.icon ? icon(item.icon) : null, item.name, item.note ? el("small", "", item.note) : null));
   }));
 }
 const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
@@ -427,9 +427,10 @@ function showInterviewSettings() {
   const length = byId(options.lengths, settings.length);
   const language = byId(options.languages, settings.language).name;
   const style = byId(options.styles, settings.style);
-  $("length-note").textContent = `${length.answers} answers`;
+  // The same choice is on the setup page and in the settings.
+  for (const name of ["length", "setup-length"]) document.querySelector(`input[name="${name}"][value="${length.id}"]`).checked = true;
   $("style-note").textContent = style.blurb;
-  $("setup-summary").textContent = `${length.answers} answers, in ${language}, ${style.name.toLowerCase()} interviewer.`;
+  $("setup-summary").textContent = `${length.name} interview in ${language}, ${style.name.toLowerCase()} interviewer.`;
   $("voice-note").textContent = voiceFor(settings.language)
     ? "Uses a voice from your browser, which may be an online service."
     : `Your browser has no ${language} voice, so nothing will be read.`;
@@ -441,7 +442,9 @@ function renderSettings() {
     { id: "system", name: "System", icon: "system" }, { id: "light", name: "Light", icon: "light" }, { id: "dark", name: "Dark", icon: "dark" },
   ], theme);
   renderChoices($("sizes"), "textSize", [{ id: "normal", name: "Normal" }, { id: "large", name: "Large" }], settings.textSize);
-  renderChoices($("lengths"), "length", options.lengths, settings.length);
+  const lengths = options.lengths.map((item) => ({ ...item, note: `about ${item.minutes} min` }));
+  renderChoices($("lengths"), "length", lengths, settings.length);
+  renderChoices($("setup-lengths"), "setup-length", lengths, settings.length);
   renderChoices($("styles"), "style", options.styles, settings.style);
   $("set-language").value = settings.language;
   applySettings();
@@ -547,7 +550,7 @@ for (const input of document.querySelectorAll("[data-setting]")) {
     renderSaved();
   };
 }
-$("lengths").onchange = (event) => changeSetting("length", event.target.value);
+for (const id of ["lengths", "setup-lengths"]) $(id).onchange = (event) => changeSetting("length", event.target.value);
 $("styles").onchange = (event) => changeSetting("style", event.target.value);
 $("sizes").onchange = (event) => changeSetting("textSize", event.target.value);
 $("set-language").onchange = (event) => changeSetting("language", event.target.value);

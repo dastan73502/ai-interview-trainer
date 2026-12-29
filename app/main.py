@@ -92,7 +92,8 @@ def options() -> dict:
         ],
         # Every format has the same number of answers, which a test checks.
         "lengths": [
-            {"id": key, "name": name, "answers": total_answers("mixed", key)} for key, name in LENGTHS.items()
+            {"id": key, "name": name, "minutes": minutes, "answers": total_answers("mixed", key)}
+            for key, (name, minutes) in LENGTHS.items()
         ],
         "languages": [{"id": key, "name": name} for key, name in LANGUAGES.items()],
         "styles": [{"id": key, "name": name, "blurb": blurb} for key, (name, blurb, _) in STYLES.items()],

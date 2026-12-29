@@ -112,7 +112,8 @@ def level_name(level_id: str, group: str) -> str:
     return OTHER_LEVELS[level_id] if group == "other" else LEVELS[level_id][0]
 
 
-LENGTHS: dict[str, str] = {"short": "Short", "standard": "Standard", "long": "Long"}
+# (name, rough minutes that the candidate sees)
+LENGTHS: dict[str, tuple[str, int]] = {"short": ("Short", 10), "standard": ("Standard", 20), "long": ("Long", 30)}
 
 LANGUAGES: dict[str, str] = {"en": "English", "ru": "Russian", "pl": "Polish", "kk": "Kazakh"}
 
