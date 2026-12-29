@@ -15,6 +15,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **A live interview**: follow-ups on weak answers, harder questions after strong ones, and optional live notes and scores
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
+- **A colour for every field**: data, development, product and quality, customers, office. The page takes the colour of the role you pick, in a light and a dark theme
 - **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
 - **Coding practice**: 15 original Python problems with an editor and tests that run in your browser. After every run Alex says what went wrong, and gives hints when you ask, but never the solution
 - **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
