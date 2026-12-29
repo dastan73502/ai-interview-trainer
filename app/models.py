@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.catalog import CUSTOM_ROLE, ROLES
 from app.problems import PROBLEMS
@@ -101,6 +101,8 @@ class CustomRole(BaseModel):
 
 class Setup(BaseModel):
     role: str
+    mode: Literal["chat", "call"] = "chat"
+    coding: bool = Field(default=False, description="Include a coding task. Only calls have one")
     custom: CustomRole | None = None
     level: Level = Level.middle
     format: InterviewFormat = InterviewFormat.mixed
@@ -112,6 +114,7 @@ class Setup(BaseModel):
     recent_questions: list[QuestionText] = Field(
         default_factory=list, max_length=20, description="Asked in earlier interviews, so avoid them"
     )
+    recent_problems: list[ShortText] = Field(default_factory=list, max_length=60)
 
     @field_validator("role")
     @classmethod
@@ -130,10 +133,36 @@ class Setup(BaseModel):
 TurnKind = Literal["question", "follow_up", "harder", "redirect", "closing", "answer"]
 
 
+def _known_problem(value: str) -> str:
+    if value not in PROBLEMS:
+        raise ValueError("Unknown problem")
+    return value
+
+
+ProblemId = Annotated[str, AfterValidator(_known_problem)]
+
+
+class CodingLine(BaseModel):
+    speaker: Literal["interviewer", "candidate"]
+    text: str = Field(min_length=1, max_length=MAX_ANSWER_CHARS)
+
+
+class CodingWork(BaseModel):
+    """What happened during the coding task of a call."""
+
+    problem_id: ProblemId
+    code: str = Field(max_length=10_000)
+    passed: int = Field(default=0, ge=0)
+    total: int = Field(default=0, ge=0)
+    runs: int = Field(default=0, ge=0)
+    talk: list[CodingLine] = Field(default_factory=list, max_length=60)
+
+
 class Turn(BaseModel):
     speaker: Literal["interviewer", "candidate"]
     text: str = Field(min_length=1, max_length=MAX_ANSWER_CHARS)
     kind: TurnKind = "question"
+    coding: CodingWork | None = None
 
 
 class InterviewRequest(BaseModel):
@@ -163,9 +192,17 @@ class InterviewerDraft(BaseModel):
     notes: list[str] = Field(description="Up to 3 short notes on what to check next and why. The candidate sees them, so give no hints")
 
 
+class CallDraft(BaseModel):
+    """The same for a call. It is short, because the candidate waits for the voice."""
+
+    message: str = Field(description="What the interviewer says next, 1 to 3 short spoken sentences")
+    kind: Literal["question", "follow_up", "harder", "redirect", "closing"]
+
+
 class InterviewerTurn(InterviewerDraft):
     stage: int
     finished: bool
+    problem_id: str | None = None  # set when this message starts the coding task
 
 
 class ScorecardItem(BaseModel):
@@ -211,19 +248,13 @@ class CodeResults(BaseModel):
 
 
 class CoachRequest(BaseModel):
-    problem_id: str
+    problem_id: ProblemId
     code: str = Field(max_length=10_000)
     results: CodeResults | None = None
     messages: list[Turn] = Field(min_length=1, max_length=40)
     after_run: bool = False  # the tests just finished and Alex comments without being asked
+    call: bool = False  # spoken: Alex may stay silent while the candidate thinks aloud
     language: Language = Language.en
-
-    @field_validator("problem_id")
-    @classmethod
-    def problem_must_exist(cls, value: str) -> str:
-        if value not in PROBLEMS:
-            raise ValueError("Unknown problem")
-        return value
 
     @field_validator("messages")
     @classmethod
@@ -235,6 +266,11 @@ class CoachRequest(BaseModel):
 
 class CoachReply(BaseModel):
     message: str = Field(description="What Alex says next, 1 to 4 sentences of plain text")
+
+
+class CallCoachDraft(BaseModel):
+    should_reply: bool = Field(description="False when the candidate only thinks aloud and needs no answer")
+    message: str = Field(description="What Alex says, 1 to 3 short spoken sentences, or empty")
 
 
 class ResumeText(BaseModel):

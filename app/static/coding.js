@@ -15,6 +15,8 @@ const workFor = (id) => (work[id] ||= { code: problems.find((item) => item.id ==
 const isStarted = ({ id, starter }) => Boolean(work[id] && (work[id].code !== starter || work[id].messages.length));
 const saveWork = () => save(localStorage, "coding", work);
 
+const loadProblems = async () => { problems ||= await api("/api/coding/problems"); };
+
 /* Navigation */
 async function route() {
   const [section, id] = location.hash.slice(1).split("/");
@@ -28,7 +30,7 @@ async function route() {
   if (!coding) return;
   window.speechSynthesis?.cancel();
   try {
-    problems ||= await api("/api/coding/problems");
+    await loadProblems();
   } catch (error) { $("problems-error").textContent = error.message; return; }
   problem = problems.find((item) => item.id === id) || null;
   $("problem-list").hidden = Boolean(problem);
@@ -60,14 +62,15 @@ function show(value) {
   return JSON.stringify(value);
 }
 
+const exampleNodes = (target) => target.tests.slice(0, target.examples).map(({ args, expected }) =>
+  el("pre", "example", `${target.function}(${args.map(show).join(", ")})\n→ ${show(expected)}`));
+
 function renderWorkspace() {
-  const examples = problem.tests.slice(0, problem.examples).map(({ args, expected }) =>
-    el("pre", "example", `${problem.function}(${args.map(show).join(", ")})\n→ ${show(expected)}`));
   $("statement").replaceChildren(
     el("h1", "", problem.title),
     el("p", "muted", `${problem.difficulty}, ${problem.topic}`),
     ...problem.statement.split("\n\n").map((text) => el("p", "", text)),
-    el("h2", "", "Examples"), ...examples);
+    el("h2", "", "Examples"), ...exampleNodes(problem));
   $("code").value = workFor(problem.id).code;
   $("coach-error").textContent = "";
   $("coach-text").value = "";
@@ -77,14 +80,17 @@ function renderWorkspace() {
 }
 
 function renderResults() {
-  const { results } = workFor(problem.id);
-  if (!results) { $("results").replaceChildren(); return; }
+  $("results").replaceChildren(...resultNodes(workFor(problem.id).results));
+}
+
+function resultNodes(results) {
+  if (!results) return [];
   const comment = results.comment || (results.waiting ? "Alex is looking at the result..." : "");
   const note = comment ? [el("div", "run-comment", el("b", "", "Alex"), el("p", results.comment ? "" : "muted", comment))] : [];
-  if (results.error) { $("results").replaceChildren(el("pre", "result failed", results.error), ...note); return; }
+  if (results.error) return [el("pre", "result failed", results.error), ...note];
   const passed = results.tests.filter((test) => test.passed).length;
   const all = passed === results.tests.length;
-  $("results").replaceChildren(
+  return [
     el("p", all ? "summary passed" : "summary failed", all ? `All ${passed} tests passed. Solved!` : `${passed} of ${results.tests.length} tests passed`),
     ...note,
     ...results.tests.map((test, i) => {
@@ -93,7 +99,7 @@ function renderResults() {
       const node = el("details", `result ${test.passed ? "passed" : "failed"}`, el("summary", "", `${test.passed ? "Passed" : "Failed"}: test ${i + 1}`), el("pre", "", lines.join("\n")));
       node.open = !test.passed && i === results.tests.findIndex((other) => !other.passed);
       return node;
-    }));
+    })];
 }
 
 /* Running */
@@ -140,6 +146,16 @@ function execute(ready, task) {
   });
 }
 
+// Runs a solution and returns { tests } or { error }. Throws if Python cannot be loaded.
+async function runCode(target, code, showStatus) {
+  showStatus("Loading Python. The first time takes a few seconds...");
+  const ready = await startWorker();
+  showStatus("Running...");
+  const output = await execute(ready, { code, function: target.function, tests: target.tests });
+  return output.error ? { error: output.error } : { tests: output.results };
+}
+const isSolved = (results) => Boolean(results?.tests?.every((test) => test.passed));
+
 async function runTests() {
   if (running) return;
   running = true;
@@ -149,18 +165,15 @@ async function runTests() {
   let failure = "";
   let finished = null;
   try {
-    $("run-status").textContent = "Loading Python. The first time takes a few seconds...";
-    const ready = await startWorker();
-    $("run-status").textContent = "Running...";
-    const output = await execute(ready, { code, function: target.function, tests: target.tests });
+    const results = await runCode(target, code, (text) => { $("run-status").textContent = text; });
     const item = workFor(target.id);
     // The code may have been edited while the tests were running.
     if (item.code === code) {
       const before = item.results;
-      item.results = finished = output.error ? { error: output.error } : { tests: output.results };
+      item.results = finished = results;
       // The same code with the same outcome does not need a second comment.
-      if (before?.comment && JSON.stringify(resultsForCoach({ results: before })) === JSON.stringify(resultsForCoach(item))) finished.comment = before.comment;
-      if (output.results?.every((test) => test.passed)) item.solved = true;
+      if (before?.comment && JSON.stringify(resultsForCoach(before, target)) === JSON.stringify(resultsForCoach(results, target))) finished.comment = before.comment;
+      if (isSolved(results)) item.solved = true;
       saveWork();
     } else failure = "You changed the code during the run. Run the tests again.";
   } catch (error) { failure = error.message; }
@@ -182,25 +195,28 @@ function setCode(code) {
   saveWork();
   renderResults();
 }
-let tabLeaves = false;
-$("code").oninput = () => setCode($("code").value);
-$("code").onblur = () => { tabLeaves = false; };
-$("code").onkeydown = (event) => {
-  const area = $("code");
-  const insert = (text) => {
-    event.preventDefault();
-    area.setRangeText(text, area.selectionStart, area.selectionEnd, "end");
-    setCode(area.value);
+// Tab, Enter and Ctrl+Enter work as in a code editor.
+function wireEditor(area, onCode, onRun) {
+  let tabLeaves = false;
+  area.oninput = () => onCode(area.value);
+  area.onblur = () => { tabLeaves = false; };
+  area.onkeydown = (event) => {
+    const insert = (text) => {
+      event.preventDefault();
+      area.setRangeText(text, area.selectionStart, area.selectionEnd, "end");
+      onCode(area.value);
+    };
+    if (event.key === "Escape") { tabLeaves = true; return; }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); onRun(); return; }
+    if (event.key === "Tab" && !tabLeaves && !event.shiftKey) insert("    ");
+    if (event.key === "Enter" && !event.isComposing) {
+      const line = area.value.slice(0, area.selectionStart).split("\n").pop();
+      insert("\n" + line.match(/^ */)[0] + (line.trimEnd().endsWith(":") ? "    " : ""));
+    }
+    if (!["Shift", "Tab"].includes(event.key)) tabLeaves = false;
   };
-  if (event.key === "Escape") { tabLeaves = true; return; }
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); runTests(); return; }
-  if (event.key === "Tab" && !tabLeaves && !event.shiftKey) insert("    ");
-  if (event.key === "Enter" && !event.isComposing) {
-    const line = area.value.slice(0, area.selectionStart).split("\n").pop();
-    insert("\n" + line.match(/^ */)[0] + (line.trimEnd().endsWith(":") ? "    " : ""));
-  }
-  if (!["Shift", "Tab"].includes(event.key)) tabLeaves = false;
-};
+}
+wireEditor($("code"), setCode, runTests);
 $("reset-code").onclick = () => {
   if (!confirm("Start over? Your code and the conversation for this problem will be deleted.")) return;
   const { solved } = workFor(problem.id);
@@ -218,9 +234,9 @@ function renderCoach() {
   for (const id of ["coach-send", "coach-hint", "reset-code"]) $(id).disabled = coaching;
 }
 
-function resultsForCoach({ results }) {
+function resultsForCoach(results, { tests }) {
   if (!results) return null;
-  if (results.error) return { passed: 0, total: problem.tests.length, first_failure: results.error.slice(0, 2000) };
+  if (results.error) return { passed: 0, total: tests.length, first_failure: results.error.slice(0, 2000) };
   const failed = results.tests.find((test) => !test.passed);
   return {
     passed: results.tests.filter((test) => test.passed).length, total: results.tests.length,
@@ -234,7 +250,7 @@ async function commentOnRun(target, results) {
   const isCurrent = () => problem === target && item.results === results;
   if (coaching) await lastReply;
   if (!isCurrent() || coaching) return;
-  const { passed, total } = resultsForCoach(item);
+  const { passed, total } = resultsForCoach(results, target);
   // Not saved: after a reload nothing is on its way any more.
   Object.defineProperty(results, "waiting", { value: true, configurable: true, enumerable: false });
   renderResults();
@@ -265,7 +281,7 @@ async function sendToAlex(text, fromBox, afterRun = false) {
   let answer = "";
   try {
     const reply = await api("/api/coding/coach", {
-      problem_id: target.id, code: item.code, results: resultsForCoach(item),
+      problem_id: target.id, code: item.code, results: resultsForCoach(item.results, target),
       messages: item.messages.slice(-30), language: settings.language, after_run: afterRun,
     });
     item.messages.push({ speaker: "interviewer", text: reply.message, kind: "question" });

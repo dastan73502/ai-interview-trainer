@@ -182,7 +182,72 @@ textarea.code { font: 14px/1.55 ui-monospace, "Cascadia Code", Consolas, Menlo, 
   #statement { position: static; }
 }
 
+.coding-details { margin-top: 8px; max-width: min(640px, 100%); text-align: left; font-size: 14px; }
+.coding-details summary { cursor: pointer; font-weight: 600; }
+.coding-details > * + * { margin-top: 8px; }
+
+/* Video call */
+#call { display: grid; gap: 16px; }
+.call-tile { position: relative; border-radius: 16px; overflow: hidden; display: grid; place-items: center; min-height: 0; }
+.call-alex { grid-area: alex; background: #2a379a; view-transition-name: call-alex; }
+.call-me { grid-area: me; background: var(--soft); view-transition-name: call-me; }
+.call-tile.active { box-shadow: 0 0 0 4px #ffb547; }
+.call-tile canvas { width: min(420px, 86%); }
+.call-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.call-me > .icon { width: 38%; height: 38%; max-width: 160px; color: var(--field); stroke-width: 1; }
+.call-name { position: absolute; left: 14px; bottom: 12px; background: rgb(15 20 35 / .76); color: #fff; border-radius: 8px; padding: 5px 11px; font-size: 14px; font-weight: 600; }
+.call-lobby { grid-area: lobby; display: flex; flex-direction: column; gap: 16px; }
+.call-lobby h1 { font-size: 38px; }
+.call-lobby .fields { margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.call-work { grid-area: work; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; view-transition-name: call-work; }
+.call-work h2 { margin: 0; font-size: 21px; }
+#call-statement { display: flex; flex-direction: column; gap: 6px; }
+#call-statement .example { padding: 8px 12px; }
+#call-code { flex: 1 1 160px; margin: 0; resize: none; }
+#call-run { flex: none; }
+#call-results { flex: 1 1 260px; }
+.call-bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.call-caption { flex: 1 1 320px; min-height: 76px; }
+#call-caption { font-size: 19px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+#call-caption b { color: var(--acc); }
+#call-caption b.you { color: var(--warn-ink); }
+#call-type-form { display: flex; gap: 8px; margin-top: 8px; }
+#call-type-form input { margin: 0; }
+#call-type-form button { flex: none; }
+.call-controls button { display: inline-flex; align-items: center; gap: 8px; }
+.call-controls .icon { width: 19px; height: 19px; }
+.call-controls [aria-pressed="true"]#call-mute { background: var(--warn-soft); color: var(--warn-ink); border-color: currentColor; }
+#call-next { min-width: 104px; justify-content: center; }
+.call-end { border: 0; background: #c62f2f; color: #fff; padding: 10px 16px; }
+.call-wait { grid-area: wait; display: grid; justify-items: center; gap: 12px; text-align: center; padding: 18vh 0; }
+.call-status { display: flex; gap: 18px; align-items: center; color: var(--muted); }
+.call-status b { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+
+[data-view="lobby"] { grid-template: "me lobby" minmax(300px, 62vh) / minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 36px !important; padding-top: 4vh; }
+[data-view="lobby"] .call-me { height: 100%; }
+[data-view="talk"] { grid-template: "alex me" minmax(260px, 1fr) "bar bar" auto / 1fr 1fr; }
+[data-view="code"] { grid-template: "work alex" minmax(0, 1fr) "work me" minmax(0, 1fr) "bar bar" auto / minmax(0, 1fr) 268px; }
+[data-view="wait"] { grid-template: "wait" auto / 1fr; }
+[data-view="lobby"] :is(.call-alex, .call-work, .call-bar, .call-wait), [data-view="talk"] :is(.call-lobby, .call-work, .call-wait),
+[data-view="code"] :is(.call-lobby, .call-wait), [data-view="wait"] > :not(.call-wait) { display: none; }
+.on-call { min-height: 100dvh; display: flex; flex-direction: column; }
+.on-call main:not([hidden]) { flex: 1; width: 100%; padding-block: 16px; display: flex; flex-direction: column; }
+.on-call #call { flex: 1; }
+.on-call :is(#restart, .sections, #demo-banner) { display: none; }
+[data-size="large"] .on-call main { zoom: 1; }
+[data-size="large"] #call-caption { font-size: 23px; }
+::view-transition-group(*) { animation-duration: .45s; }
+::view-transition-group(root) { animation-duration: .25s; }
+
+@media (max-width: 800px) {
+  [data-view="lobby"] { grid-template: "me" 34vh "lobby" auto / minmax(0, 1fr); gap: 20px !important; padding-top: 0; }
+  [data-view="talk"] { grid-template: "alex" minmax(150px, 1fr) "me" minmax(150px, 1fr) "bar" auto / minmax(0, 1fr); }
+  [data-view="code"] { grid-template: "alex me" 110px "work work" minmax(430px, 1fr) "bar bar" auto / 1fr 1fr; }
+  .call-name { left: 8px; bottom: 8px; font-size: 12px; }
+}
+
 @media (max-width: 600px) {
+  :is(#call-mute, #call-camera, #call-type, #call-end) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .problem { grid-template-columns: minmax(0, 1fr) auto; }
   .sections { margin-left: 0; }
   header { padding: 12px 16px; }

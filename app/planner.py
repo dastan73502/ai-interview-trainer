@@ -3,8 +3,9 @@
 from random import Random
 
 from app import question_bank as bank
-from app.catalog import PLANS, ROLES, Role, stage_counts
+from app.catalog import CODING_FORMATS, CODING_STAGE, PLANS, ROLES, Role, can_code, stage_counts
 from app.models import Setup
+from app.problems import PROBLEMS
 
 BASIC_LEVELS = ("intern", "junior")
 HARD_LEVELS = ("senior", "lead")
@@ -74,6 +75,30 @@ def question_plan(setup: Setup, extra: int = 0) -> list[list[str]]:
         opening, pool = _pool(setup, stage, case)
         plan.append([*opening, *fresh_first(pool)][: count + extra])
     return plan
+
+
+def coding_at(setup: Setup) -> int | None:
+    """How many answers come before the coding task, or None if this interview has no such task."""
+    if not (setup.coding and setup.mode == "call" and setup.format in CODING_FORMATS):
+        return None
+    if not can_code(setup.role, role_for(setup).group):
+        return None
+    before = 0
+    for (stage, _), count in zip(PLANS[setup.format][1], stage_counts(setup.format, setup.length), strict=True):
+        before += count
+        if stage == CODING_STAGE:
+            return before - 1
+    return None
+
+
+def problem_for(setup: Setup) -> str:
+    """A problem that fits the level, and a new one if any is left."""
+    wanted = ("Easy",) if setup.level in BASIC_LEVELS else ("Medium",)
+    if setup.level in HARD_LEVELS:
+        wanted = ("Medium", "Hard")
+    ids = [key for key, problem in PROBLEMS.items() if problem.difficulty in wanted]
+    fresh = [key for key in ids if key not in setup.recent_problems]
+    return Random(setup.seed).choice(fresh or ids)
 
 
 def pick(setup: Setup, turn: int, items: list[str]) -> str:

@@ -16,6 +16,7 @@ Built with **Python, FastAPI and the Claude API** (structured outputs), with a p
 - **No free passes**: random letters or off-topic replies do not count, and the third one ends the interview
 - **Hiring report**: verdict, scorecard, key moments with quotes, claimed skills compared with your answers, and a practice plan
 - **Saved interviews**: reopen a report, continue an unfinished interview, download it as text or delete it
+- **Video call**: talk to Alex out loud with your camera on, interrupt, and solve a short Python task in the same window. The spoken answers, the code and the test runs all count in the report
 - **Coding practice**: 15 original Python problems with an editor and tests that run in your browser. After every run Alex says what went wrong, and gives hints when you ask, but never the solution
 - **Settings**: interview language (English, Russian, Polish, Kazakh), length (5, 9 or 12 answers), friendly, neutral or strict Alex, theme, text size, live notes, timer, and reading questions aloud
 - **Demo mode** without an API key: fixed questions and simple follow-ups, with no made-up scores
@@ -70,6 +71,8 @@ tests/              pytest suite, no network needed
 ```
 
 The model writes the questions and judgments, and the code keeps the guarantees: it decides the stage and when the interview ends, limits scores to the role's competencies, computes the overall score, and removes any quote the candidate did not actually say.
+
+The call uses the browser's own speech recognition and voices. It works best in Chrome or Edge with headphones. Chrome sends the microphone sound to Google to turn it into text. The camera picture never leaves the browser. Without a microphone you can type during the call.
 
 Solutions run in the browser with [Pyodide](https://pyodide.org), inside a web worker that is stopped after five seconds. The server never executes anyone's code. The first run downloads about 13 MB from the jsDelivr CDN. Only the tests decide that a problem is solved, and the server removes longer code from Alex's replies.
 

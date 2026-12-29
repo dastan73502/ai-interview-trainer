@@ -89,6 +89,13 @@ ROLES: dict[str, Role] = {
     ),
 }
 CUSTOM_ROLE = "custom"
+CODING_FORMATS = ("technical", "mixed")
+CODING_STAGE = "Fundamentals"  # the coding task takes the last question of this stage
+
+
+def can_code(role_id: str, group: str) -> bool:
+    """Roles where a short Python task makes sense."""
+    return group == "it" and role_id != "product_manager"
 
 LEVELS: dict[str, tuple[str, str]] = {
     "intern": ("Intern", "Basics and motivation, with hints"),
