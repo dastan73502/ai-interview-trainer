@@ -16,7 +16,7 @@ def test_pages_and_options(client):
     assert design["it"]["name"] == "System design" and design["other"]["name"] == "Planning case"
     assert [level["it"]["name"] for level in options["levels"]] == ["Intern", "Junior", "Middle", "Senior", "Lead"]
     assert [level["other"]["name"] for level in options["levels"]][:3] == ["Trainee", "Assistant", "Specialist"]
-    assert [(item["id"], item["answers"]) for item in options["lengths"]] == [("short", 5), ("standard", 9), ("long", 12)]
+    assert [(item["id"], item["minutes"]) for item in options["lengths"]] == [("short", 10), ("standard", 20), ("long", 30)]
     assert [item["id"] for item in options["languages"]] == ["en", "ru", "pl", "kk"]
     assert [item["id"] for item in options["styles"]] == ["friendly", "neutral", "strict"]
     assert client.get("/api/health").json()["mode"] == "demo"
