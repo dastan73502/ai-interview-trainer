@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html { scroll-padding: 16px 0 130px; }
+html { scroll-padding: 16px 0 160px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Onest, system-ui, sans-serif; }
 h1, h2 { letter-spacing: -.015em; }
 h1 { margin: 4px 0 6px; font-size: 30px; line-height: 1.15; }
@@ -75,6 +75,7 @@ legend { padding: 0; }
 .roles .option:hover span { background: color-mix(in srgb, var(--deep) 90%, #fff); }
 .roles input:checked + span { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--ring, var(--deep)); }
 [data-theme="dark"] .roles .option { --ring: var(--glow); }
+.roles .own { grid-column: span 2; }
 .roles .own span { border: 2px dashed var(--field); background: transparent; color: var(--muted); }
 .roles .own b { color: var(--ink); }
 .roles .own .icon { right: 16px; bottom: 16px; width: 34px; height: 34px; color: var(--ink); }
@@ -98,6 +99,8 @@ textarea { resize: vertical; }
 .link { border: 0; background: transparent; color: var(--acc); padding: 10px 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .push { margin-left: auto; }
+/* The video call shows Alex on the role colour too. */
+#call .call-alex { background: var(--deep); }
 .start-dock { position: sticky; bottom: 12px; z-index: 1; }
 .start-dock .error { margin-bottom: 8px; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); }
 .start-bar { display: flex; gap: 14px; align-items: center; padding: 14px 18px; border-radius: 18px; background: var(--acc-soft); box-shadow: 0 6px 24px rgb(10 12 18 / .16); }
