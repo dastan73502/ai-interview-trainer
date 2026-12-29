@@ -7,6 +7,15 @@ const VERDICTS = {
   lean_no_hire: "Lean no hire", no_hire: "No hire", not_assessed: "Not assessed",
 };
 const STATUSES = { confirmed: "Confirmed", partly: "Partly shown", not_shown: "Not shown", not_tested: "Not tested" };
+// Every role has the colour of its field and its own icon. The setup page lists roles in this order.
+const ROLE_LOOKS = {
+  ml_engineer: ["data", "brain"], data_scientist: ["data", "chart"], data_analyst: ["data", "database"],
+  backend_developer: ["dev", "server"], frontend_developer: ["dev", "layout"], devops_engineer: ["dev", "cloud"],
+  qa_game_tester: ["product", "gamepad"], product_manager: ["product", "clipboard"],
+  sales_manager: ["customers", "handshake"], marketing_specialist: ["customers", "megaphone"], customer_support: ["customers", "headset"],
+  accountant: ["office", "calculator"], hr_recruiter: ["office", "people"], office_administrator: ["office", "calendar"],
+  custom: ["data", "pen"],
+};
 const TAGS = { follow_up: "Follow-up", harder: "Difficulty raised", redirect: "Not an answer" };
 
 let options = null;
@@ -118,13 +127,44 @@ function renderChoices(container, name, items, selected, withBlurb) {
 const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
 
 function renderRoles(selected) {
-  const groups = [["it", "IT"], ["other", "Other jobs"]].map(([group, title]) => {
+  const order = Object.keys(ROLE_LOOKS);
+  const roles = [...options.roles].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const groups = [["it", "IT jobs", "Technical interviews and coding tasks"], ["other", "Other fields", "Sales, office and people work"]].map(([group, title, note]) => {
     const grid = el("div", "roles");
-    renderChoices(grid, "role", options.roles.filter((role) => role.group === group), selected, true);
-    return el("div", "role-group", el("h3", "", title), grid);
+    renderChoices(grid, "role", roles.filter((role) => role.group === group), selected, true);
+    for (const label of grid.children) {
+      const id = label.firstChild.value;
+      const [field, name] = ROLE_LOOKS[id];
+      label.dataset.field = field;
+      label.classList.toggle("own", id === CUSTOM_ROLE.id);
+      label.lastChild.append(icon(name));
+    }
+    return el("div", "role-group", el("h2", "", title, el("small", "", note)), grid);
   });
   $("roles").replaceChildren(...groups);
 }
+
+// The page takes the colour of the open interview, or of the role chosen on the setup page.
+function showField() {
+  const id = session ? session.setup.role : chosen("role");
+  document.documentElement.dataset.field = ROLE_LOOKS[id]?.[0] || "data";
+}
+
+function renderWave() {
+  const count = 44;
+  $("hero-wave").replaceChildren(...Array.from({ length: count }, (_, i) => {
+    const bar = el("i");
+    const envelope = Math.sin((Math.PI * (i + 0.5)) / count);
+    bar.style.height = `${100 * envelope * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6 + 0.4)))}%`;
+    bar.style.animationDelay = `${-(i * 0.37) % 2.4}s`;
+    return bar;
+  }));
+}
+$("hero-start").onclick = () => {
+  if (chosen("role")) { $("setup").requestSubmit(); return; }
+  $("role-field").scrollIntoView({ block: "start" });
+  document.querySelector("input[name=role]")?.focus({ preventScroll: true });
+};
 
 // Level and format names depend on whether the role is an IT one.
 function renderGroupChoices(group, level, format) {
@@ -141,10 +181,15 @@ function showChoiceNotes() {
   const role = byId(options.roles, chosen("role"));
   $("setup-details").hidden = !role;
   $("role-hint").hidden = Boolean(role);
+  $("start-bar").hidden = !role;
+  $("hero-start").textContent = role ? "Start interview" : "Choose your role";
+  if (role) $("start-icon").replaceChildren(icon(ROLE_LOOKS[role.id][1]));
+  showField();
   for (const name of ["level", "format"]) $(`set-${name}`).disabled = !role;
   const group = role?.group || "it";
   // Redrawing would drop keyboard focus, so it happens only when the names change.
   if ($("setup").dataset.group !== group) renderGroupChoices(group, chosen("level"), chosen("format"));
+  if (role) $("start-role").textContent = `${role.name}, ${byId(options.levels, chosen("level"))[group].name}`;
   $("level-note").textContent = byId(options.levels, chosen("level")).blurb;
   $("format-note").textContent = byId(options.formats, chosen("format"))[group].stages.join(", ");
   $("custom-fields").hidden = chosen("role") !== CUSTOM_ROLE.id;
@@ -595,12 +640,14 @@ function render() {
   $("subtitle").textContent = session
     ? `${roleOf(session.setup).name}, ${levelOf(session.setup)}, with Alex`
     : "Practice with Alex, your AI interviewer";
+  showField();
   if (screen === "interview") renderInterview();
   if (screen === "report") renderReport();
 }
 
 async function init() {
   showTheme();
+  renderWave();
   showTab("interview");
   $("start").disabled = true;
   const [loaded, health] = await Promise.all([api("/api/options"), api("/api/health")]);

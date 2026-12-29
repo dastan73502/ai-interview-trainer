@@ -1,7 +1,7 @@
 /* Coding practice. Uses the helpers from app.js. */
 const TIME_LIMIT = 5000;
 const LOAD_LIMIT = 90000;
-const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
+const DIFFICULTIES = ["Easy", "Medium", "Hard"];
 
 let problems = null;
 let problem = null; // the open one
@@ -40,17 +40,21 @@ addEventListener("hashchange", route);
 
 /* List */
 function renderList() {
-  const selected = document.querySelector("input[name=difficulty]:checked")?.value || "All";
-  if (!$("difficulties").children.length) renderChoices($("difficulties"), "difficulty", DIFFICULTIES.map((name) => ({ id: name, name })), selected);
-  $("problems").replaceChildren(...problems.filter((item) => selected === "All" || item.difficulty === selected).map((item) => {
-    const state = work[item.id]?.solved ? "Solved" : isStarted(item) ? "Started" : "";
-    const link = el("a", "problem", el("b", "", item.title), el("span", "muted", item.topic),
-      el("span", `difficulty ${item.difficulty.toLowerCase()}`, item.difficulty), el("span", `state ${state.toLowerCase()}`, state));
-    link.href = `#coding/${item.id}`;
-    return el("li", "", link);
+  $("problems").replaceChildren(...DIFFICULTIES.map((difficulty) => {
+    const items = problems.filter((item) => item.difficulty === difficulty);
+    const solved = items.filter((item) => work[item.id]?.solved).length;
+    const fill = el("div", "fill");
+    fill.style.width = `${(solved / items.length) * 100}%`;
+    return el("section", `problem-column ${difficulty.toLowerCase()}`,
+      el("div", "column-head", el("h2", "", difficulty), el("span", "", `${solved} of ${items.length} solved`), el("div", "track", fill)),
+      el("ul", "problems", ...items.map((item) => {
+        const state = work[item.id]?.solved ? "Solved" : isStarted(item) ? "Started" : "";
+        const link = el("a", "problem", el("b", "", item.title), el("span", `state ${state.toLowerCase()}`, state === "Solved" ? icon("check") : null, state), el("span", "muted", item.topic));
+        link.href = `#coding/${item.id}`;
+        return el("li", "", link);
+      })));
   }));
 }
-$("difficulties").onchange = renderList;
 
 /* Problem */
 // Examples are shown the way Python writes them.
